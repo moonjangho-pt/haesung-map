@@ -490,7 +490,7 @@
 
     <div class="section-label">
       <span>평택시 대형폐기물 품목 (여러 개·수량 가능)</span>
-      <span style="font-weight:400;">별표 누르면 상단 고정</span>
+      <button type="button" id="editFavWasteBtn" style="font-size:12px;font-weight:700;color:var(--key);background:var(--fill);padding:3px 9px;border-radius:999px;">자주 쓰는 품목 편집</button>
     </div>
     <div class="chips-scroll" id="wasteQuickChips"></div>
     <button type="button" class="pick-btn" id="openWasteBtn">
@@ -538,11 +538,13 @@
 <div class="sheet-backdrop" id="wasteSheet">
   <div class="sheet">
     <div class="sheet-head">
-      <div class="title">평택시 대형폐기물 (<span id="wasteCount">283</span>)</div>
+      <div class="title" id="wasteSheetTitle">평택시 대형폐기물 (<span id="wasteCount">283</span>)</div>
       <button type="button" class="star-btn" id="closeWasteBtn">✕</button>
     </div>
+    <div style="font-size:12px;color:var(--quiet);" id="wasteSheetHint">품목을 눌러 여러 개 담고, ★를 눌러 상단 즐겨찾기를 편집하세요</div>
     <input type="text" class="field" id="wasteSearch" style="margin-top:0;" placeholder="품목 검색 (예: 소파, 침대, 냉장고, 의자)">
     <div class="contact-scroll" id="wasteScroll"></div>
+    <button type="button" class="btn-primary" id="doneWasteBtn" style="margin-top:4px;">선택 완료</button>
   </div>
 </div>
 
@@ -651,6 +653,7 @@ let currentLng = 127.089900;
 let currentAddress = "";
 let selectedContact = null;
 let selectedWastes = [];
+let wasteEditMode = false;
 let currentFilter = "all";
 let map = null;
 let marker = null;
@@ -1047,12 +1050,15 @@ function renderWasteList(q = "") {
     pick.type = "button";
     pick.className = "contact-pick";
     const existing = selectedWastes.find((x) => wasteKey(x.item) === k);
-    const badge = existing ? ` (현재 ${existing.qty}개)` : "";
+    const badge = existing ? ` · ✓ ${existing.qty}개 담김` : "";
     pick.innerHTML = `<span class="contact-name">${escapeHtml(w.n)} · ${escapeHtml(w.f)}${badge}</span><span class="contact-phone">${escapeHtml(w.s)}</span>`;
     pick.onclick = () => {
-      addWasteItem(w);
-      showToast(`${w.n} 1개 추가됨`);
-      renderWasteList($("wasteSearch").value);
+      if (wasteEditMode) {
+        toggleWasteFav(k);
+      } else {
+        addWasteItem(w);
+        renderWasteList($("wasteSearch").value);
+      }
     };
 
     const star = document.createElement("button");
@@ -1065,12 +1071,26 @@ function renderWasteList(q = "") {
     row.appendChild(star);
     scroll.appendChild(row);
   });
+  let total = 0;
+  selectedWastes.forEach((x) => { total += parseFee(x.item.f) * x.qty; });
+  $("doneWasteBtn").textContent = wasteEditMode
+    ? "즐겨찾기 편집 완료"
+    : (selectedWastes.length > 0 ? `선택 완료 (${selectedWastes.length}종 · ${total.toLocaleString()}원)` : "닫기");
 }
 
 $("openWasteBtn").addEventListener("click", () => {
+  wasteEditMode = false;
+  $("wasteSheetHint").textContent = "품목을 눌러 여러 개 담고, ★를 눌러 상단 즐겨찾기를 편집하세요";
   renderWasteList($("wasteSearch").value);
   $("wasteSheet").classList.add("open");
 });
+$("editFavWasteBtn").addEventListener("click", () => {
+  wasteEditMode = true;
+  $("wasteSheetHint").textContent = "자주 쓰는 품목을 눌러 ★(상단 고정)을 켜거나 끄세요";
+  renderWasteList($("wasteSearch").value);
+  $("wasteSheet").classList.add("open");
+});
+$("doneWasteBtn").addEventListener("click", () => $("wasteSheet").classList.remove("open"));
 $("closeWasteBtn").addEventListener("click", () => $("wasteSheet").classList.remove("open"));
 $("wasteSheet").addEventListener("click", (e) => {
   if (e.target === $("wasteSheet")) $("wasteSheet").classList.remove("open");
