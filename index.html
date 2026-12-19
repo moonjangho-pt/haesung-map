@@ -208,6 +208,56 @@
     flex-shrink: 0;
   }
   .chip.selected { background: var(--key); color: var(--on-key); }
+  .waste-selected-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .waste-sel-row {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .waste-sel-info {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .waste-sel-sub {
+    font-size: 11px;
+    color: var(--quiet);
+    font-weight: 400;
+  }
+  .qty-box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .qty-btn {
+    background: var(--card);
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qty-num {
+    min-width: 22px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   .pick-btn {
     width: 100%;
     margin-top: 8px;
@@ -439,14 +489,15 @@
     </button>
 
     <div class="section-label">
-      <span>평택시 대형폐기물 품목 (선택 사항)</span>
-      <span style="font-weight:400;">283종 조례 기준</span>
+      <span>평택시 대형폐기물 품목 (여러 개·수량 가능)</span>
+      <span style="font-weight:400;">별표 누르면 상단 고정</span>
     </div>
     <div class="chips-scroll" id="wasteQuickChips"></div>
     <button type="button" class="pick-btn" id="openWasteBtn">
-      <span id="selectedWasteLabel">대형폐기물 품목·수수료 선택</span>
+      <span id="selectedWasteLabel">대형폐기물 품목 추가 (283종)</span>
       <span>›</span>
     </button>
+    <div class="waste-selected-list" id="selectedWasteList"></div>
 
     <input type="text" class="field" id="noteInput" placeholder="현장 메모 (예: 종량제 미수거 3건, 골목 안쪽)">
 
@@ -599,7 +650,7 @@ let currentLat = 37.021300;
 let currentLng = 127.089900;
 let currentAddress = "";
 let selectedContact = null;
-let selectedWaste = null;
+let selectedWastes = [];
 let currentFilter = "all";
 let map = null;
 let marker = null;
@@ -826,69 +877,192 @@ $("clearPhotoBtn").addEventListener("click", () => {
 });
 
 $("refreshLocBtn").addEventListener("click", requestLocation);
-const QUICK_WASTE_KEYWORDS = ["침대", "소파", "냉장고", "세탁기", "의자", "책상", "장롱", "서랍장", "자전거"];
+const WASTE_FAV_PREFIX = "hs_waste_fav:";
+const DEFAULT_WASTE_FAVS = [
+  "소파(응접세트)|3인용",
+  "침대 메트리스|2인용",
+  "의자|일반의자(모든규격)",
+  "책상|목재",
+  "서랍장|5단 이상"
+];
 
-function formatWasteLabel(w) {
-  return `${w.n} (${w.s}) · ${w.f}`;
+function wasteKey(w) {
+  return `${w.n}|${w.s}`;
+}
+
+function parseFee(feeStr) {
+  return Number(String(feeStr).replace(/[^0-9]/g, "")) || 0;
+}
+
+function getWasteFavSet() {
+  const favs = new Set();
+  let hasAny = false;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(WASTE_FAV_PREFIX)) {
+      hasAny = true;
+      if (localStorage.getItem(k) === "1") favs.add(k.slice(WASTE_FAV_PREFIX.length));
+    }
+  }
+  if (!hasAny) DEFAULT_WASTE_FAVS.forEach((k) => favs.add(k));
+  return favs;
+}
+
+function toggleWasteFav(key) {
+  const favs = getWasteFavSet();
+  const next = !favs.has(key);
+  if (!localStorage.getItem(WASTE_FAV_PREFIX + DEFAULT_WASTE_FAVS[0])) {
+    DEFAULT_WASTE_FAVS.forEach((k) => localStorage.setItem(WASTE_FAV_PREFIX + k, "1"));
+  }
+  localStorage.setItem(WASTE_FAV_PREFIX + key, next ? "1" : "0");
+  renderWasteQuickChips();
+  renderWasteList($("wasteSearch").value);
+}
+
+function addWasteItem(w) {
+  const k = wasteKey(w);
+  const existing = selectedWastes.find((x) => wasteKey(x.item) === k);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    selectedWastes.push({ item: w, qty: 1 });
+  }
+  renderSelectedWastes();
+  renderWasteQuickChips();
+}
+
+function formatSelectedWastesSummary() {
+  if (selectedWastes.length === 0) return "";
+  let total = 0;
+  const parts = selectedWastes.map(({ item, qty }) => {
+    total += parseFee(item.f) * qty;
+    return `${item.n}(${item.s})×${qty}`;
+  });
+  return `${parts.join(", ")} (합계 ${total.toLocaleString()}원)`;
+}
+
+function renderSelectedWastes() {
+  const box = $("selectedWasteList");
+  box.innerHTML = "";
+  if (selectedWastes.length === 0) {
+    $("selectedWasteLabel").textContent = "대형폐기물 품목 추가 (283종)";
+    return;
+  }
+  let total = 0;
+  selectedWastes.forEach((entry, idx) => {
+    const subTotal = parseFee(entry.item.f) * entry.qty;
+    total += subTotal;
+    const row = document.createElement("div");
+    row.className = "waste-sel-row";
+
+    const info = document.createElement("div");
+    info.className = "waste-sel-info";
+    info.innerHTML = `${escapeHtml(entry.item.n)} <span class="waste-sel-sub">(${escapeHtml(entry.item.s)} · ${subTotal.toLocaleString()}원)</span>`;
+
+    const qtyBox = document.createElement("div");
+    qtyBox.className = "qty-box";
+
+    const minus = document.createElement("button");
+    minus.type = "button";
+    minus.className = "qty-btn";
+    minus.textContent = "−";
+    minus.onclick = () => {
+      if (entry.qty > 1) entry.qty -= 1;
+      else selectedWastes.splice(idx, 1);
+      renderSelectedWastes();
+      renderWasteQuickChips();
+    };
+
+    const num = document.createElement("span");
+    num.className = "qty-num";
+    num.textContent = String(entry.qty);
+
+    const plus = document.createElement("button");
+    plus.type = "button";
+    plus.className = "qty-btn";
+    plus.textContent = "+";
+    plus.onclick = () => {
+      entry.qty += 1;
+      renderSelectedWastes();
+    };
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "qty-btn";
+    del.style.color = "var(--red)";
+    del.textContent = "✕";
+    del.onclick = () => {
+      selectedWastes.splice(idx, 1);
+      renderSelectedWastes();
+      renderWasteQuickChips();
+    };
+
+    qtyBox.appendChild(minus);
+    qtyBox.appendChild(num);
+    qtyBox.appendChild(plus);
+    qtyBox.appendChild(del);
+    row.appendChild(info);
+    row.appendChild(qtyBox);
+    box.appendChild(row);
+  });
+  $("selectedWasteLabel").textContent = `품목 ${selectedWastes.length}종 선택 · 합계 ${total.toLocaleString()}원 (+ 추가)`;
 }
 
 function renderWasteQuickChips() {
+  const favs = getWasteFavSet();
   const box = $("wasteQuickChips");
   box.innerHTML = "";
-  QUICK_WASTE_KEYWORDS.forEach((kw) => {
+  PYEONGTAEK_WASTE_ITEMS.filter((w) => favs.has(wasteKey(w))).forEach((w) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    const isSel = selectedWaste && selectedWaste.n.includes(kw);
+    const isSel = selectedWastes.some((x) => wasteKey(x.item) === wasteKey(w));
     btn.className = isSel ? "chip selected" : "chip";
-    btn.textContent = kw;
-    btn.onclick = () => {
-      $("wasteSearch").value = kw;
-      renderWasteList(kw);
-      $("wasteSheet").classList.add("open");
-    };
+    btn.textContent = `${w.n}·${w.s}`;
+    btn.onclick = () => addWasteItem(w);
     box.appendChild(btn);
   });
 }
 
 function renderWasteList(q = "") {
+  const favs = getWasteFavSet();
   const norm = q.trim().toLowerCase();
   const filtered = PYEONGTAEK_WASTE_ITEMS.filter((w) => {
     if (!norm) return true;
     return w.n.toLowerCase().includes(norm) || w.s.toLowerCase().includes(norm) || w.f.includes(norm);
+  }).sort((a, b) => {
+    const fa = favs.has(wasteKey(a)) ? 0 : 1;
+    const fb = favs.has(wasteKey(b)) ? 0 : 1;
+    return fa - fb;
   });
+
   $("wasteCount").textContent = String(filtered.length);
   const scroll = $("wasteScroll");
   scroll.innerHTML = "";
-  if (selectedWaste) {
-    const clearRow = document.createElement("div");
-    clearRow.className = "contact-row";
-    const clearBtn = document.createElement("button");
-    clearBtn.type = "button";
-    clearBtn.className = "contact-pick";
-    clearBtn.innerHTML = `<span class="contact-name" style="color:var(--red)">선택 해제</span><span class="contact-phone">품목 선택 없이 등록하기</span>`;
-    clearBtn.onclick = () => {
-      selectedWaste = null;
-      $("selectedWasteLabel").textContent = "대형폐기물 품목·수수료 선택";
-      renderWasteQuickChips();
-      $("wasteSheet").classList.remove("open");
-    };
-    clearRow.appendChild(clearBtn);
-    scroll.appendChild(clearRow);
-  }
   filtered.forEach((w) => {
+    const k = wasteKey(w);
     const row = document.createElement("div");
     row.className = "contact-row";
+
     const pick = document.createElement("button");
     pick.type = "button";
     pick.className = "contact-pick";
-    pick.innerHTML = `<span class="contact-name">${escapeHtml(w.n)} · ${escapeHtml(w.f)}</span><span class="contact-phone">${escapeHtml(w.s)}</span>`;
+    const existing = selectedWastes.find((x) => wasteKey(x.item) === k);
+    const badge = existing ? ` (현재 ${existing.qty}개)` : "";
+    pick.innerHTML = `<span class="contact-name">${escapeHtml(w.n)} · ${escapeHtml(w.f)}${badge}</span><span class="contact-phone">${escapeHtml(w.s)}</span>`;
     pick.onclick = () => {
-      selectedWaste = w;
-      $("selectedWasteLabel").textContent = formatWasteLabel(w);
-      renderWasteQuickChips();
-      $("wasteSheet").classList.remove("open");
+      addWasteItem(w);
+      showToast(`${w.n} 1개 추가됨`);
+      renderWasteList($("wasteSearch").value);
     };
+
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = favs.has(k) ? "star-btn fav" : "star-btn";
+    star.textContent = "★";
+    star.onclick = () => toggleWasteFav(k);
+
     row.appendChild(pick);
+    row.appendChild(star);
     scroll.appendChild(row);
   });
 }
@@ -938,7 +1112,7 @@ function loadAllReports() {
 }
 
 async function createReport(andShare) {
-  if (!currentPhotoDataUrl && !$("noteInput").value.trim() && !selectedWaste) {
+  if (!currentPhotoDataUrl && !$("noteInput").value.trim() && selectedWastes.length === 0) {
     showToast("사진을 찍거나 메모를 입력해 주세요", true);
     return;
   }
@@ -954,7 +1128,7 @@ async function createReport(andShare) {
     lat: currentLat,
     lng: currentLng,
     address: currentAddress,
-    wasteItem: selectedWaste ? formatWasteLabel(selectedWaste) : "",
+    wasteItem: formatSelectedWastesSummary(),
     note: $("noteInput").value.trim(),
     photoDataUrl: currentPhotoDataUrl,
     status: "uncollected",
@@ -974,8 +1148,8 @@ async function createReport(andShare) {
   $("photoPreview").src = "";
   $("previewWrap").style.display = "none";
   $("noteInput").value = "";
-  selectedWaste = null;
-  $("selectedWasteLabel").textContent = "대형폐기물 품목·수수료 선택";
+  selectedWastes = [];
+  renderSelectedWastes();
   renderWasteQuickChips();
 
   renderReports();
