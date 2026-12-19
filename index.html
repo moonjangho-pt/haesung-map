@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="해성 현장">
+<meta name="theme-color" content="#111214">
+<title>해성 현장 수거·전달</title>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1183177d3ba7dfb265ce5241f316ae70&libraries=services"></script>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --red: #D92D20;
+    --amber: #B54708;
+    --amber-bg: rgba(247, 144, 9, 0.14);
+    --green: #067647;
+    --green-bg: rgba(18, 183, 106, 0.13);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgba(255, 255, 255, 0.08);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --red: #F97066;
+      --amber: #FDB022;
+      --amber-bg: rgba(253, 176, 34, 0.16);
+      --green: #32D583;
+      --green-bg: rgba(50, 213, 131, 0.16);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  button { cursor: pointer; transition: transform 120ms ease-out; }
+  button:active { transform: scale(0.97); }
+  a { color: inherit; text-decoration: none; }
+
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 760px) {
+    .wrap {
+      grid-template-columns: 390px minmax(0, 1fr);
+      align-items: start;
+      padding-top: 24px;
+    }
+  }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 18px;
+    min-width: 0;
+  }
+  .title { font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .sub { font-size: 13px; color: var(--quiet); margin-top: 3px; }
+
+  .map-box {
+    margin-top: 12px;
+    width: 100%;
+    height: 240px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--fill);
+    position: relative;
+  }
+  #kakaoMap { width: 100%; height: 100%; }
+
+  .loc-row {
+    margin-top: 10px;
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .loc-text {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+  .loc-btn {
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+    padding: 6px 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    min-height: 32px;
+  }
+
+  .photo-btn-wrap {
+    position: relative;
+    margin-top: 10px;
+    background: var(--fill);
+    border-radius: 12px;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .photo-btn-wrap input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .preview-wrap {
+    margin-top: 10px;
+    position: relative;
+    display: none;
+  }
+  .preview-wrap img {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 12px;
+    display: block;
+  }
+  .preview-clear {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    border-radius: 999px;
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .section-label {
+    margin-top: 14px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+    display: flex;
+    justify-content: space-between;
+  }
+  .chips-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .chips-scroll::-webkit-scrollbar { display: none; }
+  .chip {
+    background: var(--fill);
+    border-radius: 999px;
+    padding: 0 14px;
+    height: 40px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .chip.selected { background: var(--key); color: var(--on-key); }
+  .pick-btn {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--fill);
+    border-radius: 12px;
+    min-height: 46px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .field {
+    width: 100%;
+    margin-top: 12px;
+    background: var(--fill);
+    border-radius: 12px;
+    min-height: 46px;
+    padding: 12px 14px;
+    font-size: 14px;
+    outline: none;
+  }
+  .field::placeholder { color: var(--faint); }
+  .field:focus { box-shadow: 0 0 0 2px var(--key); }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .btn-primary {
+    background: var(--key);
+    color: var(--on-key);
+    border-radius: 12px;
+    min-height: 48px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .btn-secondary {
+    background: var(--fill);
+    border-radius: 12px;
+    min-height: 48px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .toast {
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--green);
+    min-height: 18px;
+  }
+  .toast.err { color: var(--red); }
+
+  .stats-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 12px 0;
+  }
+  .stat-big { font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .stat-unit { font-size: 14px; font-weight: 500; color: var(--quiet); margin-left: 3px; }
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .filter-chip {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--fill);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .filter-chip.active { background: var(--key); color: var(--on-key); }
+
+  .report-list { display: flex; flex-direction: column; gap: 12px; }
+  .report-item {
+    background: var(--fill);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .item-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .seq-badge {
+    background: var(--card);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .status-pill {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .status-pill.uncollected { background: var(--amber-bg); color: var(--amber); }
+  .status-pill.collected { background: var(--green-bg); color: var(--green); }
+
+  .item-body { display: flex; gap: 12px; align-items: flex-start; }
+  .item-thumb {
+    width: 84px;
+    height: 84px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .item-detail { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .item-recipient { font-size: 14px; font-weight: 600; }
+  .item-note { font-size: 14px; line-height: 1.4; }
+  .item-loc { font-size: 12px; color: var(--quiet); }
+
+  .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .act-btn {
+    background: var(--card);
+    border-radius: 10px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+  .act-btn.danger { color: var(--red); }
+  .empty { padding: 28px 12px; text-align: center; color: var(--quiet); font-size: 14px; }
+
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    background: var(--card);
+    width: 100%;
+    max-width: 560px;
+    max-height: 82vh;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .contact-scroll { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .contact-row {
+    background: var(--fill);
+    border-radius: 12px;
+    min-height: 52px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .contact-pick {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .contact-name { font-size: 14px; font-weight: 600; }
+  .contact-phone { font-size: 12px; color: var(--quiet); }
+  .star-btn { width: 44px; height: 44px; font-size: 18px; color: var(--faint); }
+  .star-btn.fav { color: var(--amber); }
+
+  .zoom-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 60;
+  }
+  .zoom-backdrop.open { display: flex; }
+  .zoom-backdrop img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <section class="card">
+    <div class="title">해성 현장 사진 등록·전달</div>
+    <div class="sub">카카오맵 핀을 끌거나 지도를 눌러 위치를 맞출 수 있어요</div>
+
+    <div class="map-box">
+      <div id="kakaoMap"></div>
+    </div>
+
+    <div class="loc-row">
+      <span class="loc-text" id="locStatus">위치 불러오는 중...</span>
+      <button type="button" class="loc-btn" id="refreshLocBtn">현재 위치</button>
+    </div>
+
+    <label class="photo-btn-wrap">
+      <input type="file" id="photoInput" accept="image/*" capture="environment">
+      <span>📷 사진 찍기 / 고르기</span>
+    </label>
+
+    <div class="preview-wrap" id="previewWrap">
+      <img id="photoPreview" alt="현장 사진 미리보기">
+      <button type="button" class="preview-clear" id="clearPhotoBtn">✕</button>
+    </div>
+
+    <div class="section-label">
+      <span>전달할 해성 연락처</span>
+      <span style="font-weight:400;">별표 누르면 상단 고정</span>
+    </div>
+    <div class="chips-scroll" id="favChips"></div>
+    <button type="button" class="pick-btn" id="openContactsBtn">
+      <span id="selectedContactLabel">해성 연락처 선택 (선택 사항)</span>
+      <span>›</span>
+    </button>
+
+    <input type="text" class="field" id="noteInput" placeholder="현장 메모 (예: 종량제 미수거 3건, 골목 안쪽)">
+
+    <div class="btn-row">
+      <button type="button" class="btn-primary" id="saveOnlyBtn">+ 목록 등록</button>
+      <button type="button" class="btn-secondary" id="saveAndShareBtn">등록 + 카톡공유</button>
+    </div>
+    <div class="toast" id="toastMsg"></div>
+  </section>
+
+  <section class="card">
+    <div class="title">현장 목록</div>
+    <div class="stats-row">
+      <div><span class="stat-big" id="statUncollected">0</span><span class="stat-unit">미수거</span></div>
+      <div><span class="stat-big" id="statCollected" style="color:var(--green)">0</span><span class="stat-unit">수거완료</span></div>
+      <div><span class="stat-big" id="statTotal" style="color:var(--quiet)">0</span><span class="stat-unit">전체</span></div>
+    </div>
+    <div class="filter-bar">
+      <button type="button" class="filter-chip active" data-filter="all">전체</button>
+      <button type="button" class="filter-chip" data-filter="uncollected">미수거</button>
+      <button type="button" class="filter-chip" data-filter="collected">수거완료</button>
+    </div>
+    <div class="report-list" id="reportList"></div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="contactSheet">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="title">해성 연락처 (<span id="contactCount">0</span>)</div>
+      <button type="button" class="star-btn" id="closeContactsBtn">✕</button>
+    </div>
+    <input type="text" class="field" id="contactSearch" style="margin-top:0;" placeholder="이름 또는 뒷자리 4자리 검색">
+    <div class="contact-scroll" id="contactScroll"></div>
+  </div>
+</div>
+
+<div class="zoom-backdrop" id="zoomModal">
+  <img id="zoomImg" alt="확대 사진">
+</div>
+
+<script>
+const HAESUNG_CONTACTS = [
+  { name: "해성사무실", phone: "031-647-3021" },
+  { name: "해성환경 강경모", phone: "010-3374-7795" },
+  { name: "해성환경 강임구", phone: "010-5282-0910" },
+  { name: "해성환경 권광택", phone: "010-4120-5818" },
+  { name: "해성환경 권오철", phone: "010-8214-1327" },
+  { name: "해성환경 김남수", phone: "010-7302-0026" },
+  { name: "해성환경 김대호", phone: "010-3041-7959" },
+  { name: "해성환경 김병준", phone: "010-5626-6690" },
+  { name: "해성환경 김상기", phone: "010-4516-4078" },
+  { name: "해성환경 김상윤", phone: "010-5037-2463" },
+  { name: "해성환경 김상혁", phone: "010-8541-5688" },
+  { name: "해성환경 김상현", phone: "010-8218-7974" },
+  { name: "해성환경 김영길", phone: "010-3494-0577" },
+  { name: "해성환경 김영열", phone: "010-9022-3192" },
+  { name: "해성환경 김인곤", phone: "010-8935-2796" },
+  { name: "해성환경 김재호", phone: "010-5882-4769" },
+  { name: "해성환경 김정하", phone: "010-6410-1177" },
+  { name: "해성환경 김종성", phone: "010-5664-0207" },
+  { name: "해성환경 김중재", phone: "010-9221-6700" },
+  { name: "해성환경 김지운", phone: "010-7979-7918" },
+  { name: "해성환경 김태윤", phone: "010-7441-7679" },
+  { name: "해성환경 나승채", phone: "010-5196-5005" },
+  { name: "해성환경 나철균", phone: "010-3681-5137" },
+  { name: "해성환경 민용기", phone: "010-5387-2679" },
+  { name: "해성환경 박과장", phone: "010-3668-0155" },
+  { name: "해성환경 박규성", phone: "010-5589-5714" },
+  { name: "해성환경 박명호", phone: "010-2611-5175" },
+  { name: "해성환경 박민영", phone: "010-2900-7914" },
+  { name: "해성환경 박민철", phone: "010-6251-7924" },
+  { name: "해성환경 박상호", phone: "010-2935-9449" },
+  { name: "해성환경 박성호", phone: "010-2750-3772" },
+  { name: "해성환경 박화성", phone: "010-9001-5482" },
+  { name: "해성환경 박훈범", phone: "010-8988-8832" },
+  { name: "해성환경 서낙원", phone: "010-3478-1377" },
+  { name: "해성환경 서승범", phone: "010-8808-9912" },
+  { name: "해성환경 선종민", phone: "010-6744-1390" },
+  { name: "해성환경 송창훈", phone: "010-8941-7541" },
+  { name: "해성환경 신대호", phone: "010-9422-2106" },
+  { name: "해성환경 양성흠", phone: "010-6360-5845" },
+  { name: "해성환경 오병곤", phone: "010-5291-3047" },
+  { name: "해성환경 오지석", phone: "010-7566-7325" },
+  { name: "해성환경 오현섭", phone: "010-6418-7325" },
+  { name: "해성환경 유길수", phone: "010-7106-4536" },
+  { name: "해성환경 유왕선", phone: "010-5050-6641" },
+  { name: "해성환경 유재희", phone: "010-2043-6641" },
+  { name: "해성환경 윤근구", phone: "010-7444-6530" },
+  { name: "해성환경 윤영환", phone: "010-8954-0915" },
+  { name: "해성환경 이계호", phone: "010-4009-2768" },
+  { name: "해성환경 이과장", phone: "010-3687-5187" },
+  { name: "해성환경 이규옥과장", phone: "010-9511-2896" },
+  { name: "해성환경 이길영", phone: "010-9257-6334" },
+  { name: "해성환경 이상복", phone: "010-5577-3252" },
+  { name: "해성환경 이상철", phone: "010-8503-2799" },
+  { name: "해성환경 이상태", phone: "010-4631-0897" },
+  { name: "해성환경 이승국", phone: "010-7653-6560" },
+  { name: "해성환경 이용욱", phone: "010-2434-0041" },
+  { name: "해성환경 이재기", phone: "010-2472-7643" },
+  { name: "해성환경 이정복", phone: "010-4731-0637" },
+  { name: "해성환경 이종국", phone: "010-3126-9891" },
+  { name: "해성환경 이종수", phone: "010-9003-4740" },
+  { name: "해성환경 이종원", phone: "010-2653-6756" },
+  { name: "해성환경 이종훈", phone: "010-5373-3224" },
+  { name: "해성환경 이찬호", phone: "010-2461-8097" },
+  { name: "해성환경 이춘희", phone: "010-4504-8397" },
+  { name: "해성환경 이필원", phone: "010-8780-6920" },
+  { name: "해성환경 이호", phone: "010-2308-4488" },
+  { name: "해성환경 장남현", phone: "010-9587-5441" },
+  { name: "해성환경 장은식", phone: "010-8209-0289" },
+  { name: "해성환경 장정필", phone: "010-4282-4225" },
+  { name: "해성환경 장준기", phone: "010-4767-5441" },
+  { name: "해성환경 장지윤", phone: "010-4225-2241" },
+  { name: "해성환경 정광교", phone: "010-6414-6221" },
+  { name: "해성환경 정규형님", phone: "010-9173-5757" },
+  { name: "해성환경 정헤룡", phone: "010-9093-2813" },
+  { name: "해성환경 조경호", phone: "010-6298-1075" },
+  { name: "해성환경 조성록", phone: "010-5606-3311" },
+  { name: "해성환경 조중현", phone: "010-2336-0983" },
+  { name: "해성환경 최과장", phone: "010-3796-0394" },
+  { name: "해성환경 최성근", phone: "010-2267-3386" },
+  { name: "해성환경 최세용", phone: "010-8944-6553" },
+  { name: "해성환경 최정현", phone: "010-5334-6976" },
+  { name: "해성환경 최효원", phone: "010-3629-9915" },
+  { name: "해성환경 하정훈", phone: "010-9178-1295" },
+  { name: "해성환경 한과장", phone: "010-5763-0058" },
+  { name: "해성환경 황재호", phone: "010-7657-9020" }
+];
+
+const REPORT_PREFIX = "hs_report:";
+const FAV_PREFIX = "hs_fav:";
+const DEFAULT_FAVS = ["031-647-3021", "010-3668-0155", "010-3687-5187", "010-3796-0394", "010-5763-0058"];
+
+let currentPhotoDataUrl = "";
+let pendingRawFile = null;
+let currentLat = 37.021300;
+let currentLng = 127.089900;
+let currentAddress = "";
+let selectedContact = null;
+let currentFilter = "all";
+let map = null;
+let marker = null;
+let geocoder = null;
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, isErr = false) {
+  const el = $("toastMsg");
+  el.textContent = msg;
+  el.className = isErr ? "toast err" : "toast";
+  if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3500);
+}
+
+function initKakaoMap() {
+  if (!window.kakao || !window.kakao.maps) {
+    $("locStatus").textContent = "카카오맵 로딩 중이거나 도메인 설정 확인 필요";
+    return;
+  }
+  const container = $("kakaoMap");
+  const pos = new kakao.maps.LatLng(currentLat, currentLng);
+  map = new kakao.maps.Map(container, { center: pos, level: 3 });
+  marker = new kakao.maps.Marker({ position: pos, draggable: true });
+  marker.setMap(map);
+  geocoder = new kakao.maps.services.Geocoder();
+
+  kakao.maps.event.addListener(marker, "dragend", () => {
+    const p = marker.getPosition();
+    setPinPosition(p.getLat(), p.getLng(), false);
+  });
+
+  kakao.maps.event.addListener(map, "click", (mouseEvent) => {
+    const p = mouseEvent.latLng;
+    setPinPosition(p.getLat(), p.getLng(), false);
+  });
+
+  updateAddressFromCoord(currentLat, currentLng);
+  requestLocation();
+}
+
+function setPinPosition(lat, lng, pan = true) {
+  currentLat = Number(lat.toFixed(6));
+  currentLng = Number(lng.toFixed(6));
+  if (marker && window.kakao) {
+    const p = new kakao.maps.LatLng(currentLat, currentLng);
+    marker.setPosition(p);
+    if (pan && map) map.panTo(p);
+  }
+  updateAddressFromCoord(currentLat, currentLng);
+}
+
+function updateAddressFromCoord(lat, lng) {
+  if (!geocoder) {
+    $("locStatus").textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    return;
+  }
+  geocoder.coord2Address(lng, lat, (result, status) => {
+    if (status === kakao.maps.services.Status.OK && result[0]) {
+      const road = result[0].road_address ? result[0].road_address.address_name : "";
+      const jibun = result[0].address ? result[0].address.address_name : "";
+      currentAddress = road || jibun || "";
+      $("locStatus").textContent = currentAddress || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    } else {
+      currentAddress = "";
+      $("locStatus").textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    }
+  });
+}
+
+function requestLocation() {
+  if (!navigator.geolocation) return;
+  $("locStatus").textContent = "현재 위치 잡는 중...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => setPinPosition(pos.coords.latitude, pos.coords.longitude, true),
+    () => updateAddressFromCoord(currentLat, currentLng),
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+  );
+}
+
+function getFavSet() {
+  const favs = new Set();
+  let hasAny = false;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(FAV_PREFIX)) {
+      hasAny = true;
+      if (localStorage.getItem(k) === "1") favs.add(k.slice(FAV_PREFIX.length));
+    }
+  }
+  if (!hasAny) DEFAULT_FAVS.forEach((p) => favs.add(p));
+  return favs;
+}
+
+function toggleFav(phone) {
+  const favs = getFavSet();
+  const next = !favs.has(phone);
+  if (!localStorage.getItem(FAV_PREFIX + DEFAULT_FAVS[0])) {
+    DEFAULT_FAVS.forEach((p) => localStorage.setItem(FAV_PREFIX + p, "1"));
+  }
+  localStorage.setItem(FAV_PREFIX + phone, next ? "1" : "0");
+  renderFavChips();
+  renderContactsList($("contactSearch").value);
+}
+
+function renderFavChips() {
+  const favs = getFavSet();
+  const box = $("favChips");
+  box.innerHTML = "";
+  HAESUNG_CONTACTS.filter((c) => favs.has(c.phone)).forEach((c) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isSel = selectedContact && selectedContact.phone === c.phone;
+    btn.className = isSel ? "chip selected" : "chip";
+    btn.textContent = c.name.replace("해성환경 ", "");
+    btn.onclick = () => {
+      selectedContact = isSel ? null : c;
+      $("selectedContactLabel").textContent = selectedContact
+        ? `${selectedContact.name} (${selectedContact.phone})`
+        : "해성 연락처 선택 (선택 사항)";
+      renderFavChips();
+    };
+    box.appendChild(btn);
+  });
+}
+
+function renderContactsList(q = "") {
+  const favs = getFavSet();
+  const norm = q.trim().toLowerCase();
+  const filtered = HAESUNG_CONTACTS.filter((c) => {
+    if (!norm) return true;
+    return c.name.toLowerCase().includes(norm) || c.phone.replace(/-/g, "").includes(norm.replace(/-/g, ""));
+  }).sort((a, b) => {
+    const fa = favs.has(a.phone) ? 0 : 1;
+    const fb = favs.has(b.phone) ? 0 : 1;
+    return fa !== fb ? fa - fb : a.name.localeCompare(b.name, "ko");
+  });
+
+  $("contactCount").textContent = String(filtered.length);
+  const scroll = $("contactScroll");
+  scroll.innerHTML = "";
+  filtered.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "contact-row";
+
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "contact-pick";
+    pick.innerHTML = `<span class="contact-name">${escapeHtml(c.name)}</span><span class="contact-phone">${escapeHtml(c.phone)}</span>`;
+    pick.onclick = () => {
+      selectedContact = c;
+      $("selectedContactLabel").textContent = `${c.name} (${c.phone})`;
+      renderFavChips();
+      $("contactSheet").classList.remove("open");
+    };
+
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = favs.has(c.phone) ? "star-btn fav" : "star-btn";
+    star.textContent = "★";
+    star.onclick = () => toggleFav(c.phone);
+
+    row.appendChild(pick);
+    row.appendChild(star);
+    scroll.appendChild(row);
+  });
+}
+
+function compressWithWatermark(file, lat, lng, addr) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const maxW = 920;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const nowStr = formatDateTime(Date.now());
+        const locStr = addr || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        const barH = Math.max(30, Math.round(h * 0.065));
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.fillRect(0, h - barH, w, barH);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `600 ${Math.max(13, Math.round(barH * 0.46))}px sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${nowStr} | ${locStr}`, 12, h - barH / 2);
+
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+$("photoInput").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  pendingRawFile = file;
+  try {
+    currentPhotoDataUrl = await compressWithWatermark(file, currentLat, currentLng, currentAddress);
+    $("photoPreview").src = currentPhotoDataUrl;
+    $("previewWrap").style.display = "block";
+  } catch {
+    showToast("사진을 읽지 못했습니다", true);
+  }
+});
+
+$("clearPhotoBtn").addEventListener("click", () => {
+  currentPhotoDataUrl = "";
+  pendingRawFile = null;
+  $("photoInput").value = "";
+  $("photoPreview").src = "";
+  $("previewWrap").style.display = "none";
+});
+
+$("refreshLocBtn").addEventListener("click", requestLocation);
+$("openContactsBtn").addEventListener("click", () => {
+  renderContactsList($("contactSearch").value);
+  $("contactSheet").classList.add("open");
+});
+$("closeContactsBtn").addEventListener("click", () => $("contactSheet").classList.remove("open"));
+$("contactSheet").addEventListener("click", (e) => {
+  if (e.target === $("contactSheet")) $("contactSheet").classList.remove("open");
+});
+$("contactSearch").addEventListener("input", (e) => renderContactsList(e.target.value));
+$("zoomModal").addEventListener("click", () => $("zoomModal").classList.remove("open"));
+
+document.querySelectorAll(".filter-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll(".filter-chip").forEach((b) => b.classList.toggle("active", b === btn));
+    renderReports();
+  });
+});
+
+function loadAllReports() {
+  const items = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(REPORT_PREFIX)) {
+      try {
+        const obj = JSON.parse(localStorage.getItem(k));
+        if (obj && obj.id) items.push(obj);
+      } catch {}
+    }
+  }
+  items.sort((a, b) => a.createdAt - b.createdAt);
+  return items.map((item, idx) => ({ ...item, seq: idx + 1 }));
+}
+
+async function createReport(andShare) {
+  if (!currentPhotoDataUrl && !$("noteInput").value.trim()) {
+    showToast("사진을 찍거나 메모를 입력해 주세요", true);
+    return;
+  }
+  if (pendingRawFile) {
+    try {
+      currentPhotoDataUrl = await compressWithWatermark(pendingRawFile, currentLat, currentLng, currentAddress);
+    } catch {}
+  }
+  const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const item = {
+    id,
+    createdAt: Date.now(),
+    lat: currentLat,
+    lng: currentLng,
+    address: currentAddress,
+    note: $("noteInput").value.trim(),
+    photoDataUrl: currentPhotoDataUrl,
+    status: "uncollected",
+    recipientName: selectedContact ? selectedContact.name : "",
+    recipientPhone: selectedContact ? selectedContact.phone : ""
+  };
+  try {
+    localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(item));
+  } catch {
+    showToast("저장 공간이 꽉 찼습니다. 완료된 옛 항목을 삭제해 주세요", true);
+    return;
+  }
+
+  currentPhotoDataUrl = "";
+  pendingRawFile = null;
+  $("photoInput").value = "";
+  $("photoPreview").src = "";
+  $("previewWrap").style.display = "none";
+  $("noteInput").value = "";
+
+  renderReports();
+  showToast("목록에 등록했습니다");
+  if (andShare) shareReport(item);
+}
+
+$("saveOnlyBtn").addEventListener("click", () => createReport(false));
+$("saveAndShareBtn").addEventListener("click", () => createReport(true));
+
+function buildShareText(item) {
+  const lines = [];
+  lines.push(item.recipientName ? `[${item.recipientName}] 현장 전달` : "[해성환경 현장 전달]");
+  if (item.note) lines.push(`내용: ${item.note}`);
+  if (item.address) lines.push(`주소: ${item.address}`);
+  lines.push(`시간: ${formatDateTime(item.createdAt)}`);
+  lines.push(`카카오맵: https://map.kakao.com/link/map/현장위치,${item.lat},${item.lng}`);
+  return lines.join("\n");
+}
+
+function dataUrlToFile(dataUrl, filename) {
+  const arr = dataUrl.split(",");
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) u8arr[n] = bstr.charCodeAt(n);
+  return new File([u8arr], filename, { type: mime });
+}
+
+async function shareReport(item) {
+  const text = buildShareText(item);
+  if (navigator.share) {
+    try {
+      const payload = { title: "해성환경 현장 전달", text };
+      if (item.photoDataUrl) {
+        const file = dataUrlToFile(item.photoDataUrl, `haesung_${item.id}.jpg`);
+        if (navigator.canShare && navigator.canShare({ files: [file] })) payload.files = [file];
+      }
+      await navigator.share(payload);
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  if (item.photoDataUrl) {
+    const a = document.createElement("a");
+    a.href = item.photoDataUrl;
+    a.download = `haesung_${item.id}.jpg`;
+    a.click();
+  }
+  showToast("공유 창이 안 열려 사진을 저장했습니다");
+}
+
+function toggleStatus(id) {
+  const raw = localStorage.getItem(REPORT_PREFIX + id);
+  if (!raw) return;
+  const obj = JSON.parse(raw);
+  obj.status = obj.status === "collected" ? "uncollected" : "collected";
+  localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(obj));
+  renderReports();
+}
+
+function deleteReport(id) {
+  localStorage.removeItem(REPORT_PREFIX + id);
+  renderReports();
+}
+
+function renderReports() {
+  const all = loadAllReports();
+  const uncollectedCount = all.filter((x) => x.status !== "collected").length;
+  const collectedCount = all.filter((x) => x.status === "collected").length;
+  $("statUncollected").textContent = String(uncollectedCount);
+  $("statCollected").textContent = String(collectedCount);
+  $("statTotal").textContent = String(all.length);
+
+  const visible = all.filter((x) => {
+    if (currentFilter === "uncollected") return x.status !== "collected";
+    if (currentFilter === "collected") return x.status === "collected";
+    return true;
+  }).slice().reverse();
+
+  const list = $("reportList");
+  list.innerHTML = "";
+  if (visible.length === 0) {
+    list.innerHTML = `<div class="empty">아직 등록된 현장 사진이 없어요</div>`;
+    return;
+  }
+
+  visible.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "report-item";
+    const isCol = item.status === "collected";
+
+    const top = document.createElement("div");
+    top.className = "item-top";
+    top.innerHTML = `<div class="item-meta"><span class="seq-badge">#${item.seq}</span><span>${formatDateTime(item.createdAt)}</span></div>`;
+    const statusBtn = document.createElement("button");
+    statusBtn.type = "button";
+    statusBtn.className = `status-pill ${isCol ? "collected" : "uncollected"}`;
+    statusBtn.textContent = isCol ? "✓ 수거완료" : "○ 미수거";
+    statusBtn.onclick = () => toggleStatus(item.id);
+    top.appendChild(statusBtn);
+    card.appendChild(top);
+
+    const body = document.createElement("div");
+    body.className = "item-body";
+    if (item.photoDataUrl) {
+      const img = document.createElement("img");
+      img.className = "item-thumb";
+      img.src = item.photoDataUrl;
+      img.alt = "현장 사진";
+      img.onclick = () => {
+        $("zoomImg").src = item.photoDataUrl;
+        $("zoomModal").classList.add("open");
+      };
+      body.appendChild(img);
+    }
+    const detail = document.createElement("div");
+    detail.className = "item-detail";
+    if (item.recipientName) {
+      const rec = document.createElement("div");
+      rec.className = "item-recipient";
+      rec.textContent = `담당: ${item.recipientName}`;
+      detail.appendChild(rec);
+    }
+    if (item.note) {
+      const note = document.createElement("div");
+      note.className = "item-note";
+      note.textContent = item.note;
+      detail.appendChild(note);
+    }
+    const loc = document.createElement("div");
+    loc.className = "item-loc";
+    loc.textContent = item.address || `${item.lat}, ${item.lng}`;
+    detail.appendChild(loc);
+    body.appendChild(detail);
+    card.appendChild(body);
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "act-btn";
+    shareBtn.textContent = "공유(카톡)";
+    shareBtn.onclick = () => shareReport(item);
+    actions.appendChild(shareBtn);
+
+    if (item.recipientPhone) {
+      const smsLink = document.createElement("a");
+      smsLink.className = "act-btn";
+      smsLink.href = `sms:${item.recipientPhone.replace(/[^0-9+]/g, "")}?body=${encodeURIComponent(buildShareText(item))}`;
+      smsLink.textContent = "문자";
+      actions.appendChild(smsLink);
+    }
+
+    const mapLink = document.createElement("a");
+    mapLink.className = "act-btn";
+    mapLink.href = `https://map.kakao.com/link/map/현장위치,${item.lat},${item.lng}`;
+    mapLink.target = "_blank";
+    mapLink.textContent = "카카오맵";
+    actions.appendChild(mapLink);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "act-btn danger";
+    delBtn.textContent = "삭제";
+    delBtn.onclick = () => deleteReport(item.id);
+    actions.appendChild(delBtn);
+
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+}
+
+function formatDateTime(ts) {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${mm}/${dd} ${hh}:${mi}`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+renderFavChips();
+renderReports();
+initKakaoMap();
+</script>
+</body>
+</html>
