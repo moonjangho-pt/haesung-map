@@ -497,9 +497,10 @@
       <span id="selectedWasteLabel">대형폐기물 품목 추가 (283종)</span>
       <span>›</span>
     </button>
-    <div class="waste-selected-list" id="selectedWasteList"></div>
 
     <input type="text" class="field" id="noteInput" placeholder="현장 메모 (예: 종량제 미수거 3건, 골목 안쪽)">
+
+    <div class="waste-selected-list" id="selectedWasteList"></div>
 
     <div class="btn-row">
       <button type="button" class="btn-primary" id="saveOnlyBtn">+ 목록 등록</button>
@@ -756,6 +757,7 @@ function toggleFav(phone) {
   localStorage.setItem(FAV_PREFIX + phone, next ? "1" : "0");
   renderFavChips();
 renderWasteQuickChips();
+renderSelectedWastes();
   renderContactsList($("contactSearch").value);
 }
 
@@ -949,6 +951,7 @@ function renderSelectedWastes() {
   box.innerHTML = "";
   if (selectedWastes.length === 0) {
     $("selectedWasteLabel").textContent = "대형폐기물 품목 추가 (283종)";
+    box.innerHTML = `<div style="font-size:12px;color:var(--quiet);padding:8px 10px;background:var(--fill);border-radius:10px;">선택된 품목 없음 (위에서 품목을 눌러 담으세요)</div>`;
     return;
   }
   let total = 0;
