@@ -1695,8 +1695,15 @@ async function restoreReport(id) {
 
 async function purgeReport(id) {
   if (!confirm("이 수거 내역을 DB에서 영구 삭제할까요? 되돌릴 수 없습니다.")) return;
+  const target = dbTrashedReports.find((x) => x.id === id);
   const { error } = await sb.from("haesung_reports").delete().eq("id", id);
   if (error) { console.warn("report purge error", error); setDbSaveState("영구 삭제 실패: " + error.message); return; }
+  if (target && target.photoUrl && target.photoUrl.includes("/storage/v1/object/public/haesung-photos/")) {
+    try {
+      const path = decodeURIComponent(target.photoUrl.split("/haesung-photos/")[1].split("?")[0]);
+      if (path) await sb.storage.from("haesung-photos").remove([path]);
+    } catch (e) { console.warn("photo remove error", e); }
+  }
   dbTrashedReports = dbTrashedReports.filter((x) => x.id !== id);
   if (isDbManagerOpen()) renderDbBody();
   setDbSaveState("영구 삭제됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
@@ -1900,6 +1907,8 @@ function downloadText(filename, text) {
 }
 
 $("openDbBtn").addEventListener("click", () => {
+  dbReportsTrash = false;
+  dbContactsTrash = false;
   $("dbModal").classList.add("open");
   setDbSaveState("");
   renderDbBody();
