@@ -451,13 +451,82 @@
   }
   .zoom-backdrop.open { display: flex; }
   .zoom-backdrop img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+
+  /* 🗄️ DB 관리 화면 */
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .db-open-btn {
+    background: var(--fill); border-radius: 999px; padding: 8px 12px;
+    font-size: 13px; font-weight: 700; flex-shrink: 0; min-height: 36px;
+  }
+  .db-backdrop {
+    position: fixed; inset: 0; background: var(--ground);
+    display: none; z-index: 70; overflow-y: auto;
+  }
+  .db-backdrop.open { display: block; }
+  .db-panel {
+    max-width: 1180px; margin: 0 auto;
+    padding: 14px 14px calc(30px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 10px; min-height: 100%;
+  }
+  .db-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .db-head .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .db-close-btn {
+    width: 40px; height: 40px; border-radius: 999px; background: var(--fill);
+    font-size: 16px; font-weight: 700; flex-shrink: 0;
+  }
+  .db-save-state { font-size: 12px; font-weight: 600; color: var(--green); }
+  .db-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .db-tab {
+    background: var(--fill); border-radius: 999px; padding: 9px 14px;
+    font-size: 13px; font-weight: 700; color: var(--quiet);
+  }
+  .db-tab.active { background: var(--key); color: var(--on-key); }
+  .db-body { display: flex; flex-direction: column; gap: 10px; }
+  .db-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .db-count { font-size: 12px; color: var(--quiet); font-weight: 600; margin-right: auto; }
+  .db-btn {
+    background: var(--fill); border-radius: 10px; padding: 8px 11px;
+    font-size: 12px; font-weight: 700; min-height: 36px;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .db-btn.primary { background: var(--key); color: var(--on-key); }
+  .db-btn.danger { color: var(--red); }
+  .db-search {
+    width: 100%; background: var(--fill); border-radius: 10px;
+    min-height: 40px; padding: 8px 12px; font-size: 13px; outline: none;
+  }
+  .db-table-wrap {
+    background: var(--card); border-radius: 14px; overflow: auto;
+    max-height: calc(100vh - 235px);
+  }
+  .db-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 760px; }
+  .db-table th {
+    position: sticky; top: 0; background: var(--fill); color: var(--quiet);
+    text-align: left; padding: 8px 6px; font-weight: 700; white-space: nowrap; z-index: 1;
+  }
+  .db-table td { padding: 5px 6px; border-top: 1px solid var(--fill); vertical-align: middle; }
+  .db-input {
+    width: 100%; min-width: 70px; background: var(--fill); border-radius: 7px;
+    padding: 6px 7px; font-size: 12px; outline: none;
+  }
+  .db-input:focus { box-shadow: 0 0 0 2px var(--key); }
+  .db-input.num { width: 46px; min-width: 46px; text-align: center; }
+  .db-select { background: var(--fill); border-radius: 7px; padding: 6px 7px; font-size: 12px; }
+  .db-fav-btn { width: 34px; height: 34px; font-size: 16px; color: var(--faint); }
+  .db-fav-btn.fav { color: var(--amber); }
+  .db-muted { color: var(--quiet); font-size: 11px; }
+  .db-empty { padding: 26px 10px; text-align: center; color: var(--quiet); font-size: 13px; }
+  .db-subtitle { font-size: 13px; font-weight: 700; margin-top: 6px; }
 </style>
 </head>
 <body>
 
 <div class="wrap">
   <section class="card">
-    <div class="title">해성 현장 사진 등록·전달</div>
+    <div class="card-head">
+      <div class="title">해성 현장 사진 등록·전달</div>
+      <button type="button" class="db-open-btn" id="openDbBtn">🗄️ DB 관리</button>
+    </div>
     <div class="sub">카카오맵 핀을 끌거나 지도를 눌러 위치를 맞출 수 있어요</div>
 
     <div class="map-box">
@@ -547,6 +616,21 @@
     <input type="text" class="field" id="wasteSearch" style="margin-top:0;" placeholder="품목 검색 (예: 소파, 침대, 냉장고, 의자)">
     <div class="contact-scroll" id="wasteScroll"></div>
     <button type="button" class="btn-primary" id="doneWasteBtn" style="margin-top:4px;">선택 완료</button>
+  </div>
+</div>
+
+<div class="db-backdrop" id="dbModal">
+  <div class="db-panel">
+    <div class="db-head">
+      <div class="title">🗄️ 공용 DB 관리 <span class="db-save-state" id="dbSaveState"></span></div>
+      <button type="button" class="db-close-btn" id="dbCloseBtn">✕</button>
+    </div>
+    <div class="db-tabs">
+      <button type="button" class="db-tab active" data-dbtab="reports">📋 수거 내역 DB</button>
+      <button type="button" class="db-tab" data-dbtab="contacts">👥 연락처 DB</button>
+      <button type="button" class="db-tab" data-dbtab="wastefavs">⭐ 즐겨찾기 품목 DB</button>
+    </div>
+    <div class="db-body" id="dbBody"></div>
   </div>
 </div>
 
@@ -735,7 +819,22 @@ function requestLocation() {
   );
 }
 
-function getFavSet() {
+// ===== 공용 DB 기반 연락처·즐겨찾기 상태 =====
+let contactList = null;
+let wasteFavs = null;
+let contactsFromDb = false;
+let wasteFavsFromDb = false;
+const CONTACTS_CACHE_KEY = "hs_contacts_cache_v1";
+const WASTE_FAVS_CACHE_KEY = "hs_waste_favs_cache_v1";
+
+function saveContactsCache() {
+  try { localStorage.setItem(CONTACTS_CACHE_KEY, JSON.stringify(contactList || [])); } catch {}
+}
+function saveWasteFavsCache() {
+  try { localStorage.setItem(WASTE_FAVS_CACHE_KEY, JSON.stringify([...(wasteFavs || [])])); } catch {}
+}
+
+function legacyFavSet() {
   const favs = new Set();
   let hasAny = false;
   for (let i = 0; i < localStorage.length; i++) {
@@ -749,24 +848,75 @@ function getFavSet() {
   return favs;
 }
 
-function toggleFav(phone) {
-  const favs = getFavSet();
-  const next = !favs.has(phone);
-  if (!localStorage.getItem(FAV_PREFIX + DEFAULT_FAVS[0])) {
-    DEFAULT_FAVS.forEach((p) => localStorage.setItem(FAV_PREFIX + p, "1"));
+function loadContactFallback() {
+  try {
+    const raw = localStorage.getItem(CONTACTS_CACHE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length) return arr;
+    }
+  } catch {}
+  const favs = legacyFavSet();
+  return HAESUNG_CONTACTS.map((c, i) => ({
+    id: "c_" + c.phone.replace(/[^0-9]/g, ""),
+    name: c.name,
+    phone: c.phone,
+    fav: favs.has(c.phone),
+    memo: "",
+    sort_order: i + 1
+  }));
+}
+
+function legacyWasteFavSet() {
+  const favs = new Set();
+  let hasAny = false;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(WASTE_FAV_PREFIX)) {
+      hasAny = true;
+      if (localStorage.getItem(k) === "1") favs.add(k.slice(WASTE_FAV_PREFIX.length));
+    }
   }
-  localStorage.setItem(FAV_PREFIX + phone, next ? "1" : "0");
+  if (!hasAny) DEFAULT_WASTE_FAVS.forEach((k) => favs.add(k));
+  return favs;
+}
+
+function loadWasteFavFallback() {
+  try {
+    const raw = localStorage.getItem(WASTE_FAVS_CACHE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr);
+    }
+  } catch {}
+  return legacyWasteFavSet();
+}
+
+function getFavSet() {
+  const favs = new Set();
+  (contactList || []).forEach((c) => { if (c.fav) favs.add(c.phone); });
+  return favs;
+}
+
+function toggleFav(phone) {
+  const c = (contactList || []).find((x) => x.phone === phone || x.id === phone);
+  if (!c) return;
+  c.fav = !c.fav;
+  saveContactsCache();
+  if (selectedContact && (selectedContact.id === c.id || selectedContact.phone === c.phone)) selectedContact = c;
   renderFavChips();
-renderWasteQuickChips();
-renderSelectedWastes();
   renderContactsList($("contactSearch").value);
+  if (isDbManagerOpen()) renderDbBody();
+  sb.from("haesung_contacts").update({ fav: c.fav, updated_at: new Date().toISOString() }).eq("id", c.id).then(({ error }) => {
+    if (error) console.warn("contact fav update error", error);
+  });
 }
 
 function renderFavChips() {
   const favs = getFavSet();
   const box = $("favChips");
   box.innerHTML = "";
-  HAESUNG_CONTACTS.filter((c) => favs.has(c.phone)).forEach((c) => {
+  (contactList || []).filter((c) => favs.has(c.phone)).forEach((c) => {
     const btn = document.createElement("button");
     btn.type = "button";
     const isSel = selectedContact && selectedContact.phone === c.phone;
@@ -786,7 +936,7 @@ function renderFavChips() {
 function renderContactsList(q = "") {
   const favs = getFavSet();
   const norm = q.trim().toLowerCase();
-  const filtered = HAESUNG_CONTACTS.filter((c) => {
+  const filtered = (contactList || []).filter((c) => {
     if (!norm) return true;
     return c.name.toLowerCase().includes(norm) || c.phone.replace(/-/g, "").includes(norm.replace(/-/g, ""));
   }).sort((a, b) => {
@@ -901,28 +1051,25 @@ function parseFee(feeStr) {
 }
 
 function getWasteFavSet() {
-  const favs = new Set();
-  let hasAny = false;
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.startsWith(WASTE_FAV_PREFIX)) {
-      hasAny = true;
-      if (localStorage.getItem(k) === "1") favs.add(k.slice(WASTE_FAV_PREFIX.length));
-    }
-  }
-  if (!hasAny) DEFAULT_WASTE_FAVS.forEach((k) => favs.add(k));
-  return favs;
+  if (!wasteFavs) wasteFavs = loadWasteFavFallback();
+  return wasteFavs;
+}
+
+function persistWasteFavs() {
+  saveWasteFavsCache();
+  return sb.from("haesung_settings").upsert(
+    { key: "waste_favs", value: [...wasteFavs], updated_at: new Date().toISOString() },
+    { onConflict: "key" }
+  );
 }
 
 function toggleWasteFav(key) {
   const favs = getWasteFavSet();
-  const next = !favs.has(key);
-  if (!localStorage.getItem(WASTE_FAV_PREFIX + DEFAULT_WASTE_FAVS[0])) {
-    DEFAULT_WASTE_FAVS.forEach((k) => localStorage.setItem(WASTE_FAV_PREFIX + k, "1"));
-  }
-  localStorage.setItem(WASTE_FAV_PREFIX + key, next ? "1" : "0");
+  if (favs.has(key)) favs.delete(key); else favs.add(key);
+  persistWasteFavs();
   renderWasteQuickChips();
   renderWasteList($("wasteSearch").value);
+  if (isDbManagerOpen()) renderDbBody();
 }
 
 function addWasteItem(w) {
@@ -1160,6 +1307,67 @@ sb.channel("haesung_reports_rt")
   .on("postgres_changes", { event: "*", schema: "public", table: "haesung_reports" }, () => {
     clearTimeout(rtReportTimer);
     rtReportTimer = setTimeout(fetchReportsFromDb, 300);
+  })
+  .subscribe();
+
+let rtContactsTimer = null;
+let rtSettingsTimer = null;
+
+async function fetchContactsFromDb() {
+  try {
+    const { data, error } = await sb.from("haesung_contacts").select("*").order("sort_order", { ascending: true });
+    if (!error && Array.isArray(data)) {
+      contactList = data.map((r) => ({
+        id: r.id, name: r.name, phone: r.phone, fav: !!r.fav,
+        memo: r.memo || "", sort_order: r.sort_order || 0
+      }));
+      contactsFromDb = true;
+      saveContactsCache();
+      if (selectedContact) {
+        const updated = contactList.find((c) => c.id === selectedContact.id || c.phone === selectedContact.phone);
+        if (updated) {
+          selectedContact = updated;
+          $("selectedContactLabel").textContent = `${updated.name} (${updated.phone})`;
+        } else {
+          selectedContact = null;
+          $("selectedContactLabel").textContent = "해성 연락처 선택 (선택 사항)";
+        }
+      }
+      renderFavChips();
+      renderContactsList($("contactSearch").value);
+      const active = document.activeElement;
+      const editingDb = active && $("dbBody").contains(active);
+      if (isDbManagerOpen() && activeDbTab === "contacts" && !editingDb) renderDbBody();
+    }
+  } catch (e) {
+    console.warn("fetch contacts error", e);
+  }
+}
+
+async function fetchWasteFavsFromDb() {
+  try {
+    const { data, error } = await sb.from("haesung_settings").select("value").eq("key", "waste_favs").maybeSingle();
+    if (!error && data && Array.isArray(data.value)) {
+      wasteFavs = new Set(data.value);
+      wasteFavsFromDb = true;
+      saveWasteFavsCache();
+      renderWasteQuickChips();
+      renderWasteList($("wasteSearch").value);
+      if (isDbManagerOpen() && activeDbTab === "wastefavs") renderDbBody();
+    }
+  } catch (e) {
+    console.warn("fetch waste favs error", e);
+  }
+}
+
+sb.channel("haesung_db_rt")
+  .on("postgres_changes", { event: "*", schema: "public", table: "haesung_contacts" }, () => {
+    clearTimeout(rtContactsTimer);
+    rtContactsTimer = setTimeout(fetchContactsFromDb, 450);
+  })
+  .on("postgres_changes", { event: "*", schema: "public", table: "haesung_settings" }, () => {
+    clearTimeout(rtSettingsTimer);
+    rtSettingsTimer = setTimeout(fetchWasteFavsFromDb, 450);
   })
   .subscribe();
 
@@ -1448,10 +1656,477 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
 
+// ===== 🗄️ DB 관리 화면 (수거 내역 · 연락처 · 즐겨찾기 품목) =====
+let activeDbTab = "reports";
+let dbContactQuery = "";
+let dbWasteQuery = "";
+
+function isDbManagerOpen() {
+  const m = $("dbModal");
+  return !!(m && m.classList.contains("open"));
+}
+function setDbSaveState(msg) {
+  const el = $("dbSaveState");
+  if (el) el.textContent = msg || "";
+}
+function pad2(n) { return String(n).padStart(2, "0"); }
+function formatFullDateTime(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function dateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+}
+
+function csvCell(v) {
+  const s = String(v == null ? "" : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCsv(rows) {
+  return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+function csvParse(text) {
+  text = String(text || "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [], cur = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
+      } else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ",") { row.push(cur); cur = ""; }
+    else if (ch === "\n") { row.push(cur); cur = ""; rows.push(row); row = []; }
+    else if (ch === "\r") { /* skip */ }
+    else cur += ch;
+  }
+  if (cur.length || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+}
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+$("openDbBtn").addEventListener("click", () => {
+  $("dbModal").classList.add("open");
+  setDbSaveState("");
+  renderDbBody();
+});
+$("dbCloseBtn").addEventListener("click", () => $("dbModal").classList.remove("open"));
+document.querySelectorAll(".db-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeDbTab = btn.dataset.dbtab;
+    document.querySelectorAll(".db-tab").forEach((b) => b.classList.toggle("active", b === btn));
+    setDbSaveState("");
+    renderDbBody();
+  });
+});
+
+function renderDbBody() {
+  if (!isDbManagerOpen()) return;
+  if (activeDbTab === "reports") renderDbReports();
+  else if (activeDbTab === "contacts") renderDbContacts();
+  else renderDbWasteFavs();
+}
+
+// --- 탭 1: 수거 내역 DB ---
+function renderDbReports() {
+  const list = loadAllReports().slice().reverse();
+  const body = $("dbBody");
+  body.innerHTML = `
+    <div class="db-toolbar">
+      <span class="db-count" id="dbReportsCount">총 ${list.length}건 · 상태·메모·담당자를 바꾸면 바로 공용 DB에 저장됩니다</span>
+      <button type="button" class="db-btn primary" id="dbExportReportsBtn">⬇ CSV(엑셀) 내보내기</button>
+    </div>
+    <div class="db-table-wrap">
+      <table class="db-table" id="dbReportsTable">
+        <thead><tr>
+          <th style="width:46px;">번호</th><th style="width:112px;">날짜시간</th><th>주소</th><th>품목</th>
+          <th style="width:130px;">담당자</th><th style="width:104px;">상태</th><th>메모</th><th style="width:56px;"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>`;
+  const tbody = body.querySelector("#dbReportsTable tbody");
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="db-empty">아직 등록된 수거 내역이 없습니다. 현장 사진·메모를 등록하면 여기 표에 쌓입니다.</div></td></tr>`;
+  } else {
+    tbody.innerHTML = list.map((item) => `
+      <tr data-rid="${escapeHtml(item.id)}">
+        <td>${item.seq}</td>
+        <td class="db-muted">${formatFullDateTime(item.createdAt)}</td>
+        <td style="max-width:220px;">${escapeHtml(item.address || "-")}</td>
+        <td style="max-width:200px;">${escapeHtml(item.wasteItem || "-")}</td>
+        <td><input class="db-input" data-rfield="contact_name" value="${escapeHtml(item.recipientName || "")}" placeholder="담당자"></td>
+        <td>
+          <select class="db-select" data-rfield="done">
+            <option value="0"${item.status === "collected" ? "" : " selected"}>○ 미수거</option>
+            <option value="1"${item.status === "collected" ? " selected" : ""}>✓ 수거완료</option>
+          </select>
+        </td>
+        <td><input class="db-input" data-rfield="note" value="${escapeHtml(item.note || "")}" placeholder="메모"></td>
+        <td><button type="button" class="db-btn danger" data-rdel="${escapeHtml(item.id)}">삭제</button></td>
+      </tr>`).join("");
+  }
+  body.querySelector("#dbExportReportsBtn").onclick = exportReportsCsv;
+
+  tbody.onchange = (e) => {
+    const tr = e.target.closest("tr[data-rid]");
+    if (!tr || !e.target.dataset.rfield) return;
+    updateReportField(tr.dataset.rid, e.target.dataset.rfield, e.target.value);
+  };
+  tbody.onclick = (e) => {
+    const del = e.target.closest("[data-rdel]");
+    if (!del) return;
+    const id = del.dataset.rdel;
+    if (!confirm("이 수거 내역을 공용 DB에서 삭제할까요?")) return;
+    deleteReport(id);
+    setDbSaveState("삭제됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+    setTimeout(() => { if (isDbManagerOpen()) renderDbBody(); renderReports(); }, 400);
+  };
+}
+
+function updateReportField(id, field, value) {
+  const patch = { updated_at: new Date().toISOString() };
+  if (field === "contact_name") patch.contact_name = value.trim();
+  else if (field === "note") patch.note = value;
+  else if (field === "done") patch.done = value === "1";
+  if (Array.isArray(dbReports)) {
+    const r = dbReports.find((x) => x.id === id);
+    if (r) {
+      if (field === "contact_name") r.recipientName = patch.contact_name;
+      else if (field === "note") r.note = patch.note;
+      else if (field === "done") r.status = patch.done ? "collected" : "uncollected";
+    }
+  }
+  const raw = localStorage.getItem(REPORT_PREFIX + id);
+  if (raw) {
+    try {
+      const obj = JSON.parse(raw);
+      if (field === "contact_name") obj.recipientName = patch.contact_name;
+      else if (field === "note") obj.note = patch.note;
+      else if (field === "done") obj.status = patch.done ? "collected" : "uncollected";
+      localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(obj));
+    } catch {}
+  }
+  renderReports();
+  setDbSaveState("저장 중…");
+  sb.from("haesung_reports").update(patch).eq("id", id).then(({ error }) => {
+    if (error) { console.warn("report update error", error); setDbSaveState("저장 실패"); }
+    else setDbSaveState("저장됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+  });
+}
+
+function exportReportsCsv() {
+  const list = loadAllReports();
+  const rows = [["번호", "날짜시간", "주소", "품목", "담당자", "상태", "메모"]];
+  list.forEach((item) => rows.push([
+    item.seq, formatFullDateTime(item.createdAt), item.address || "", item.wasteItem || "",
+    item.recipientName || "", item.status === "collected" ? "수거완료" : "미수거", item.note || ""
+  ]));
+  downloadText(`해성_수거내역_${dateStamp()}.csv`, toCsv(rows));
+  setDbSaveState("CSV 내보내기 완료 ✓");
+}
+
+// --- 탭 2: 연락처 DB ---
+function renderDbContacts() {
+  const list = (contactList || []).slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || a.name.localeCompare(b.name, "ko"));
+  const favCount = list.filter((c) => c.fav).length;
+  const body = $("dbBody");
+  body.innerHTML = `
+    <div class="db-toolbar">
+      <span class="db-count" id="dbContactsCount">총 ${list.length}건 · 즐겨찾기 ${favCount}건 · 입력칸을 고치면 바로 공용 DB에 저장됩니다</span>
+      <button type="button" class="db-btn primary" id="dbAddContactBtn">＋ 새 연락처</button>
+      <button type="button" class="db-btn" id="dbExportContactsBtn">⬇ CSV 내보내기</button>
+      <label class="db-btn" style="cursor:pointer;">⬆ CSV 가져오기<input type="file" id="dbImportContactsInput" accept=".csv,text/csv" style="display:none;"></label>
+    </div>
+    <input type="text" class="db-search" id="dbContactSearch" placeholder="이름·전화번호·메모 검색" value="${escapeHtml(dbContactQuery)}">
+    <div class="db-table-wrap">
+      <table class="db-table" id="dbContactsTable">
+        <thead><tr>
+          <th style="width:44px;text-align:center;">★</th><th style="width:44px;">순서</th><th>이름</th>
+          <th style="width:150px;">전화번호</th><th>메모</th><th style="width:60px;"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>`;
+  const tbody = body.querySelector("#dbContactsTable tbody");
+  tbody.innerHTML = list.map((c, idx) => `
+    <tr data-cid="${escapeHtml(c.id)}">
+      <td style="text-align:center;"><button type="button" class="db-fav-btn${c.fav ? " fav" : ""}" data-cfav="${escapeHtml(c.id)}" title="즐겨찾기">★</button></td>
+      <td class="db-muted" style="text-align:center;">${idx + 1}</td>
+      <td><input class="db-input" data-cfield="name" value="${escapeHtml(c.name)}"></td>
+      <td><input class="db-input" data-cfield="phone" value="${escapeHtml(c.phone)}" inputmode="tel"></td>
+      <td><input class="db-input" data-cfield="memo" value="${escapeHtml(c.memo || "")}" placeholder="메모"></td>
+      <td><button type="button" class="db-btn danger" data-cdel="${escapeHtml(c.id)}">삭제</button></td>
+    </tr>`).join("");
+  applyContactFilter();
+
+  body.querySelector("#dbContactSearch").oninput = (e) => { dbContactQuery = e.target.value; applyContactFilter(); };
+  body.querySelector("#dbAddContactBtn").onclick = addContactFromDb;
+  body.querySelector("#dbExportContactsBtn").onclick = exportContactsCsv;
+  body.querySelector("#dbImportContactsInput").onchange = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importContactsCsv(f);
+    e.target.value = "";
+  };
+  tbody.onchange = (e) => {
+    const tr = e.target.closest("tr[data-cid]");
+    if (!tr || !e.target.dataset.cfield) return;
+    updateContactField(tr.dataset.cid, e.target.dataset.cfield, e.target.value);
+  };
+  tbody.onclick = (e) => {
+    const favBtn = e.target.closest("[data-cfav]");
+    if (favBtn) {
+      const c = (contactList || []).find((x) => x.id === favBtn.dataset.cfav);
+      if (c) toggleFav(c.phone);
+      return;
+    }
+    const delBtn = e.target.closest("[data-cdel]");
+    if (!delBtn) return;
+    const c = (contactList || []).find((x) => x.id === delBtn.dataset.cdel);
+    if (!c) return;
+    if (!confirm(`연락처 "${c.name}" (${c.phone})을 공용 DB에서 삭제할까요?`)) return;
+    deleteContactFromDb(c.id);
+  };
+}
+
+function applyContactFilter() {
+  const q = (dbContactQuery || "").trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll("#dbContactsTable tbody tr").forEach((tr) => {
+    const hay = Array.from(tr.querySelectorAll("input")).map((i) => i.value).join(" ").toLowerCase();
+    const ok = !q || hay.includes(q);
+    tr.style.display = ok ? "" : "none";
+    if (ok) shown++;
+  });
+  const el = $("dbContactsCount");
+  if (el) {
+    const total = (contactList || []).length;
+    const favCount = (contactList || []).filter((c) => c.fav).length;
+    el.textContent = `총 ${total}건` + (q ? ` · 검색 ${shown}건` : "") + ` · 즐겨찾기 ${favCount}건 · 입력칸을 고치면 바로 공용 DB에 저장됩니다`;
+  }
+}
+
+function updateContactField(id, field, value) {
+  const c = (contactList || []).find((x) => x.id === id);
+  if (!c) return;
+  const v = value.trim();
+  c[field] = v;
+  c.updated_at = new Date().toISOString();
+  saveContactsCache();
+  if (selectedContact && selectedContact.id === c.id) {
+    selectedContact = c;
+    $("selectedContactLabel").textContent = `${c.name} (${c.phone})`;
+  }
+  renderFavChips();
+  renderContactsList($("contactSearch").value);
+  setDbSaveState("저장 중…");
+  sb.from("haesung_contacts").update({ [field]: v, updated_at: c.updated_at }).eq("id", id).then(({ error }) => {
+    if (error) { console.warn("contact update error", error); setDbSaveState("저장 실패"); }
+    else setDbSaveState("저장됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+  });
+}
+
+async function addContactFromDb() {
+  const minSort = Math.min(0, ...(contactList || []).map((c) => Number(c.sort_order) || 0));
+  const row = { id: "c_" + Date.now(), name: "새 연락처", phone: "", fav: false, memo: "", sort_order: minSort - 1, updated_at: new Date().toISOString() };
+  contactList = [row, ...(contactList || [])];
+  saveContactsCache();
+  renderContactsList($("contactSearch").value);
+  await sb.from("haesung_contacts").upsert(row, { onConflict: "id" });
+  setDbSaveState("추가됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+  renderDbBody();
+  const firstInput = document.querySelector('#dbContactsTable tbody tr[data-cid="' + row.id + '"] input[data-cfield="name"]');
+  if (firstInput) { firstInput.focus(); firstInput.select(); }
+}
+
+async function deleteContactFromDb(id) {
+  contactList = (contactList || []).filter((c) => c.id !== id);
+  saveContactsCache();
+  if (selectedContact && selectedContact.id === id) {
+    selectedContact = null;
+    $("selectedContactLabel").textContent = "해성 연락처 선택 (선택 사항)";
+  }
+  renderFavChips();
+  renderContactsList($("contactSearch").value);
+  await sb.from("haesung_contacts").delete().eq("id", id);
+  setDbSaveState("삭제됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+  renderDbBody();
+}
+
+function exportContactsCsv() {
+  const list = (contactList || []).slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+  const rows = [["순서", "이름", "전화번호", "즐겨찾기", "메모"]];
+  list.forEach((c, idx) => rows.push([idx + 1, c.name, c.phone, c.fav ? "Y" : "", c.memo || ""]));
+  downloadText(`해성_연락처_${dateStamp()}.csv`, toCsv(rows));
+  setDbSaveState("CSV 내보내기 완료 ✓");
+}
+
+async function importContactsCsv(file) {
+  try {
+    const text = await file.text();
+    const rows = csvParse(text);
+    if (rows.length < 2) { alert("CSV에 가져올 연락처 행이 없습니다."); return; }
+    const head = rows[0].map((h) => h.trim().toLowerCase());
+    const findCol = (...names) => head.findIndex((h) => names.includes(h));
+    const iName = findCol("이름", "name", "성명");
+    const iPhone = findCol("전화번호", "phone", "전화", "연락처");
+    const iFav = findCol("즐겨찾기", "fav", "별표", "★");
+    const iMemo = findCol("메모", "memo", "비고");
+    const iId = findCol("id", "코드");
+    if (iName < 0 || iPhone < 0) { alert("CSV 첫 줄에 '이름'과 '전화번호' 열이 있어야 합니다."); return; }
+
+    const list = (contactList || []).slice();
+    const byPhone = new Map(list.map((c) => [c.phone.replace(/[^0-9]/g, ""), c]));
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const parseFav = (v) => ["y", "yes", "true", "1", "o", "예", "★", "네"].includes(String(v || "").trim().toLowerCase());
+    let added = 0, updated = 0;
+    let maxSort = Math.max(0, ...list.map((c) => Number(c.sort_order) || 0));
+    const changed = [];
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      const name = (row[iName] || "").trim();
+      const phone = (row[iPhone] || "").trim();
+      if (!name && !phone) continue;
+      const digits = phone.replace(/[^0-9]/g, "");
+      let c = (iId >= 0 && row[iId] && byId.get(row[iId].trim())) || (digits ? byPhone.get(digits) : null);
+      if (c) {
+        let dirty = false;
+        if (name && name !== c.name) { c.name = name; dirty = true; }
+        if (phone && phone !== c.phone) { c.phone = phone; dirty = true; }
+        if (iFav >= 0) { const f = parseFav(row[iFav]); if (f !== !!c.fav) { c.fav = f; dirty = true; } }
+        if (iMemo >= 0) { const m = (row[iMemo] || "").trim(); if (m !== (c.memo || "")) { c.memo = m; dirty = true; } }
+        if (dirty) { c.updated_at = new Date().toISOString(); changed.push(c); updated++; }
+      } else {
+        if (!name) continue;
+        const id = (iId >= 0 && row[iId] && row[iId].trim()) || (digits ? "c_" + digits : "c_" + Date.now() + "_" + r);
+        c = { id, name, phone, fav: iFav >= 0 ? parseFav(row[iFav]) : false, memo: iMemo >= 0 ? (row[iMemo] || "").trim() : "", sort_order: ++maxSort, updated_at: new Date().toISOString() };
+        list.push(c);
+        byId.set(c.id, c);
+        if (digits) byPhone.set(digits, c);
+        changed.push(c);
+        added++;
+      }
+    }
+    if (!changed.length) { alert("변경된 연락처가 없습니다."); return; }
+    if (!confirm(`연락처 CSV: ${added}건 추가, ${updated}건 업데이트합니다. 계속할까요?`)) return;
+    contactList = list;
+    saveContactsCache();
+    const { error } = await sb.from("haesung_contacts").upsert(changed, { onConflict: "id" });
+    if (error) { console.warn("contact import error", error); alert("DB 저장 중 오류가 있었습니다: " + error.message); }
+    await fetchContactsFromDb();
+    renderDbBody();
+    setDbSaveState(`CSV 반영 ✓ ${added}건 추가 · ${updated}건 업데이트`);
+  } catch (err) {
+    console.warn(err);
+    alert("CSV를 읽지 못했습니다: " + err.message);
+  }
+}
+
+// --- 탭 3: 즐겨찾기 품목 DB ---
+function findWasteByKey(key) {
+  return PYEONGTAEK_WASTE_ITEMS.find((w) => wasteKey(w) === key);
+}
+
+function renderDbWasteFavs() {
+  const favs = getWasteFavSet();
+  const favItems = [...favs].map((k) => ({ key: k, item: findWasteByKey(k) }));
+  const body = $("dbBody");
+  body.innerHTML = `
+    <div class="db-toolbar">
+      <span class="db-count">자주 쓰는 대형폐기물 품목 ${favItems.length}개 · 추가/제거하면 상단 빠른 버튼에 바로 반영됩니다</span>
+    </div>
+    <div class="db-subtitle">⭐ 지금 즐겨찾기 품목</div>
+    <div class="db-table-wrap" style="max-height:none;">
+      <table class="db-table" id="dbWasteFavTable" style="min-width:0;">
+        <thead><tr><th>품목명</th><th style="width:230px;">규격</th><th style="width:100px;">수수료</th><th style="width:76px;"></th></tr></thead>
+        <tbody>
+          ${favItems.length ? favItems.map(({ key, item }) => `
+            <tr>
+              <td style="font-weight:600;">${escapeHtml(item ? item.n : key)}</td>
+              <td>${escapeHtml(item ? item.s : "")}</td>
+              <td>${escapeHtml(item ? item.f : "")}</td>
+              <td><button type="button" class="db-btn danger" data-wremove="${escapeHtml(key)}">제거</button></td>
+            </tr>`).join("") : `<tr><td colspan="4"><div class="db-empty">즐겨찾기 품목이 없습니다. 아래에서 추가해 보세요.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="db-subtitle">＋ 전체 품목(${PYEONGTAEK_WASTE_ITEMS.length}종)에서 즐겨찾기 추가</div>
+    <input type="text" class="db-search" id="dbWasteSearch" placeholder="품목 검색 (예: 냉장고, 소파, 침대)" value="${escapeHtml(dbWasteQuery)}">
+    <div class="db-table-wrap">
+      <table class="db-table" id="dbWasteAllTable" style="min-width:0;">
+        <thead><tr><th>품목명</th><th style="width:230px;">규격</th><th style="width:100px;">수수료</th><th style="width:76px;"></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>`;
+  const saveDone = () => {
+    persistWasteFavs();
+    renderWasteQuickChips();
+    renderWasteList($("wasteSearch").value);
+    setDbSaveState("저장됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+    renderDbBody();
+  };
+  body.querySelector("#dbWasteFavTable tbody").onclick = (e) => {
+    const b = e.target.closest("[data-wremove]");
+    if (!b) return;
+    favs.delete(b.dataset.wremove);
+    saveDone();
+  };
+  body.querySelector("#dbWasteSearch").oninput = (e) => { dbWasteQuery = e.target.value; renderDbWasteAllRows(); };
+  body.querySelector("#dbWasteAllTable tbody").onclick = (e) => {
+    const b = e.target.closest("[data-wadd]");
+    if (!b) return;
+    favs.add(b.dataset.wadd);
+    saveDone();
+  };
+  renderDbWasteAllRows();
+}
+
+function renderDbWasteAllRows() {
+  const table = $("dbWasteAllTable");
+  if (!table) return;
+  const favs = getWasteFavSet();
+  const q = (dbWasteQuery || "").trim().toLowerCase();
+  const matches = PYEONGTAEK_WASTE_ITEMS.filter((w) => {
+    if (favs.has(wasteKey(w))) return false;
+    if (!q) return true;
+    return w.n.toLowerCase().includes(q) || w.s.toLowerCase().includes(q);
+  });
+  const shown = matches.slice(0, 120);
+  const tbody = table.querySelector("tbody");
+  if (!matches.length) {
+    tbody.innerHTML = `<tr><td colspan="4"><div class="db-empty">${q ? "검색 결과가 없습니다." : "모든 품목이 이미 즐겨찾기에 들어 있습니다."}</div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = shown.map((w) => `
+    <tr>
+      <td style="font-weight:600;">${escapeHtml(w.n)}</td>
+      <td>${escapeHtml(w.s)}</td>
+      <td>${escapeHtml(w.f)}</td>
+      <td><button type="button" class="db-btn primary" data-wadd="${escapeHtml(wasteKey(w))}">＋ 추가</button></td>
+    </tr>`).join("") + (matches.length > shown.length ? `<tr><td colspan="4"><div class="db-empty">검색 결과 ${matches.length}건 중 상위 ${shown.length}건만 표시했습니다. 검색어를 좁혀 보세요.</div></td></tr>` : "");
+}
+
+// ===== 초기화 =====
+contactList = loadContactFallback();
+wasteFavs = loadWasteFavFallback();
 renderFavChips();
+renderWasteQuickChips();
 renderReports();
 initKakaoMap();
 fetchReportsFromDb();
+fetchContactsFromDb();
+fetchWasteFavsFromDb();
 </script>
 </body>
 </html>
