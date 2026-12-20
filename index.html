@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#111214">
 <title>해성 현장 수거·전달</title>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1183177d3ba7dfb265ce5241f316ae70&libraries=services"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --ground: #F6F7F9;
@@ -1119,7 +1120,51 @@ document.querySelectorAll(".filter-chip").forEach((btn) => {
   });
 });
 
+const SB_URL = "https://ctvyeajurxshydtytwrt.supabase.co";
+const SB_KEY = "sb_publishable_khSSxhOQ3HsBpVgiQHZBDw_Q86xmrr0";
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+let dbReports = null;
+
+function rowToReport(r, idx) {
+  const wasteSummary = Array.isArray(r.items) && r.items[0] && r.items[0].summary ? r.items[0].summary : "";
+  return {
+    id: r.id,
+    seq: idx + 1,
+    createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+    lat: r.lat,
+    lng: r.lng,
+    address: r.addr || "",
+    wasteItem: wasteSummary,
+    note: r.note || "",
+    photoDataUrl: r.photo_data || "",
+    status: r.done ? "collected" : "uncollected",
+    recipientName: r.contact_name || "",
+    recipientPhone: r.contact_phone || ""
+  };
+}
+
+async function fetchReportsFromDb() {
+  try {
+    const { data, error } = await sb.from("haesung_reports").select("*").order("created_at", { ascending: true });
+    if (!error && Array.isArray(data)) {
+      dbReports = data.map(rowToReport);
+      renderReports();
+    }
+  } catch (e) {
+    console.warn("fetch reports error", e);
+  }
+}
+
+let rtReportTimer = null;
+sb.channel("haesung_reports_rt")
+  .on("postgres_changes", { event: "*", schema: "public", table: "haesung_reports" }, () => {
+    clearTimeout(rtReportTimer);
+    rtReportTimer = setTimeout(fetchReportsFromDb, 300);
+  })
+  .subscribe();
+
 function loadAllReports() {
+  if (Array.isArray(dbReports)) return dbReports;
   const items = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -1160,10 +1205,26 @@ async function createReport(andShare) {
   };
   try {
     localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(item));
-  } catch {
-    showToast("저장 공간이 꽉 찼습니다. 완료된 옛 항목을 삭제해 주세요", true);
-    return;
+  } catch {}
+  if (Array.isArray(dbReports)) {
+    dbReports.push({ ...item, seq: dbReports.length + 1 });
   }
+  sb.from("haesung_reports").upsert({
+    id: item.id,
+    seq: Array.isArray(dbReports) ? dbReports.length : 1,
+    lat: Number(item.lat),
+    lng: Number(item.lng),
+    addr: item.address || "",
+    note: item.note || "",
+    items: item.wasteItem ? [{ summary: item.wasteItem }] : [],
+    total_fee: 0,
+    contact_name: item.recipientName || "",
+    contact_phone: item.recipientPhone || "",
+    photo_data: item.photoDataUrl || "",
+    done: false,
+    created_at: new Date(item.createdAt).toISOString(),
+    updated_at: new Date().toISOString()
+  }, { onConflict: "id" }).then(() => fetchReportsFromDb());
 
   currentPhotoDataUrl = "";
   pendingRawFile = null;
@@ -1229,17 +1290,34 @@ async function shareReport(item) {
 }
 
 function toggleStatus(id) {
+  let nextDone = null;
+  if (Array.isArray(dbReports)) {
+    const found = dbReports.find((x) => x.id === id);
+    if (found) {
+      found.status = found.status === "collected" ? "uncollected" : "collected";
+      nextDone = found.status === "collected";
+    }
+  }
   const raw = localStorage.getItem(REPORT_PREFIX + id);
-  if (!raw) return;
-  const obj = JSON.parse(raw);
-  obj.status = obj.status === "collected" ? "uncollected" : "collected";
-  localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(obj));
+  if (raw) {
+    const obj = JSON.parse(raw);
+    obj.status = nextDone !== null ? (nextDone ? "collected" : "uncollected") : (obj.status === "collected" ? "uncollected" : "collected");
+    nextDone = obj.status === "collected";
+    localStorage.setItem(REPORT_PREFIX + id, JSON.stringify(obj));
+  }
   renderReports();
+  if (nextDone !== null) {
+    sb.from("haesung_reports").update({ done: nextDone, updated_at: new Date().toISOString() }).eq("id", id);
+  }
 }
 
 function deleteReport(id) {
   localStorage.removeItem(REPORT_PREFIX + id);
+  if (Array.isArray(dbReports)) {
+    dbReports = dbReports.filter((x) => x.id !== id).map((x, i) => ({ ...x, seq: i + 1 }));
+  }
   renderReports();
+  sb.from("haesung_reports").delete().eq("id", id);
 }
 
 function renderReports() {
@@ -1373,6 +1451,7 @@ function escapeHtml(s) {
 renderFavChips();
 renderReports();
 initKakaoMap();
+fetchReportsFromDb();
 </script>
 </body>
 </html>
