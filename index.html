@@ -1057,10 +1057,15 @@ function getWasteFavSet() {
 
 function persistWasteFavs() {
   saveWasteFavsCache();
-  return sb.from("haesung_settings").upsert(
-    { key: "waste_favs", value: [...wasteFavs], updated_at: new Date().toISOString() },
-    { onConflict: "key" }
-  );
+  const payload = { key: "waste_favs", value: [...wasteFavs], updated_at: new Date().toISOString() };
+  return sb.from("haesung_settings").upsert(payload, { onConflict: "key" }).then(({ error }) => {
+    if (error) {
+      console.warn("waste favs save error", error);
+      if (isDbManagerOpen()) setDbSaveState("저장 실패: " + error.message);
+      return false;
+    }
+    return true;
+  });
 }
 
 function toggleWasteFav(key) {
@@ -1515,7 +1520,9 @@ function toggleStatus(id) {
   }
   renderReports();
   if (nextDone !== null) {
-    sb.from("haesung_reports").update({ done: nextDone, updated_at: new Date().toISOString() }).eq("id", id);
+    sb.from("haesung_reports").update({ done: nextDone, updated_at: new Date().toISOString() }).eq("id", id).then(({ error }) => {
+      if (error) console.warn("report status update error", error);
+    });
   }
 }
 
@@ -1525,7 +1532,9 @@ function deleteReport(id) {
     dbReports = dbReports.filter((x) => x.id !== id).map((x, i) => ({ ...x, seq: i + 1 }));
   }
   renderReports();
-  sb.from("haesung_reports").delete().eq("id", id);
+  sb.from("haesung_reports").delete().eq("id", id).then(({ error }) => {
+    if (error) console.warn("report delete error", error);
+  });
 }
 
 function renderReports() {
@@ -1943,7 +1952,9 @@ async function addContactFromDb() {
   contactList = [row, ...(contactList || [])];
   saveContactsCache();
   renderContactsList($("contactSearch").value);
-  await sb.from("haesung_contacts").upsert(row, { onConflict: "id" });
+  await sb.from("haesung_contacts").upsert(row, { onConflict: "id" }).then(({ error }) => {
+    if (error) { console.warn("contact add error", error); setDbSaveState("추가 실패: " + error.message); }
+  });
   setDbSaveState("추가됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
   renderDbBody();
   const firstInput = document.querySelector('#dbContactsTable tbody tr[data-cid="' + row.id + '"] input[data-cfield="name"]');
@@ -1959,7 +1970,9 @@ async function deleteContactFromDb(id) {
   }
   renderFavChips();
   renderContactsList($("contactSearch").value);
-  await sb.from("haesung_contacts").delete().eq("id", id);
+  await sb.from("haesung_contacts").delete().eq("id", id).then(({ error }) => {
+    if (error) { console.warn("contact delete error", error); setDbSaveState("삭제 실패: " + error.message); }
+  });
   setDbSaveState("삭제됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
   renderDbBody();
 }
@@ -2070,11 +2083,13 @@ function renderDbWasteFavs() {
       </table>
     </div>`;
   const saveDone = () => {
-    persistWasteFavs();
     renderWasteQuickChips();
     renderWasteList($("wasteSearch").value);
-    setDbSaveState("저장됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+    setDbSaveState("저장 중…");
     renderDbBody();
+    persistWasteFavs().then((ok) => {
+      if (ok) setDbSaveState("저장됨 ✓ " + formatFullDateTime(Date.now()).slice(-5));
+    });
   };
   body.querySelector("#dbWasteFavTable tbody").onclick = (e) => {
     const b = e.target.closest("[data-wremove]");
