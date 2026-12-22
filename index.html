@@ -452,6 +452,20 @@
   .zoom-backdrop.open { display: flex; }
   .zoom-backdrop img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
 
+  /* 해성 웹앱 바로가기 */
+  .app-nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px 0; max-width: 960px; margin: 0 auto; -webkit-overflow-scrolling: touch; }
+  .app-nav a { flex: 0 0 auto; text-decoration: none; font-size: 12px; font-weight: 700; color: var(--quiet); background: var(--card); border: 1px solid rgba(128,128,128,0.22); padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+  .app-nav a.active { background: var(--key); color: var(--on-key); border-color: var(--key); }
+  .contact-job { font-size: 10px; font-weight: 800; color: var(--quiet); background: var(--fill); border-radius: 999px; padding: 1px 6px; margin-left: 5px; vertical-align: middle; }
+  .db-select.job-sel { width: 92px; font-weight: 700; }
+  .db-select.job-driver { background: #dbeafe; color: #1d4ed8; }
+  .db-select.job-cleaner { background: #dcfce7; color: #15803d; }
+  .db-select.job-fork { background: #ffedd5; color: #c2410c; }
+  .db-select.job-mobile { background: #ede9fe; color: #6d28d9; }
+  .db-select.job-office { background: #e2e8f0; color: #334155; }
+  .db-select.job-etc { background: #ccfbf1; color: #0f766e; }
+  .db-select.job-none { background: var(--fill); color: var(--quiet); }
+
   /* 🗄️ DB 관리 화면 */
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .db-open-btn {
@@ -529,6 +543,12 @@
 </style>
 </head>
 <body>
+
+<nav class="app-nav" aria-label="해성 웹앱 바로가기">
+  <a href="https://moonjangho-pt.github.io/haesung-bases/">📍 거점지 관리</a>
+  <a class="active" href="https://moonjangho-pt.github.io/haesung-map/">🚛 현장 수거·전달</a>
+  <a href="https://moonjangho-pt.github.io/haesung-leave/">📋 사원명부·휴가</a>
+</nav>
 
 <div class="wrap">
   <section class="card">
@@ -925,6 +945,7 @@ function loadContactFallback() {
     phone: c.phone,
     fav: favs.has(c.phone),
     memo: "",
+    job_role: "",
     sort_order: i + 1
   }));
 }
@@ -1017,7 +1038,7 @@ function renderContactsList(q = "") {
     const pick = document.createElement("button");
     pick.type = "button";
     pick.className = "contact-pick";
-    pick.innerHTML = `<span class="contact-name">${escapeHtml(c.name)}</span><span class="contact-phone">${escapeHtml(c.phone)}</span>`;
+    pick.innerHTML = `<span class="contact-name">${escapeHtml(c.name)}${c.job_role ? `<span class="contact-job">${escapeHtml(c.job_role)}</span>` : ""}</span><span class="contact-phone">${escapeHtml(c.phone)}</span>`;
     pick.onclick = () => {
       selectedContact = c;
       $("selectedContactLabel").textContent = `${c.name} (${c.phone})`;
@@ -1401,11 +1422,11 @@ async function fetchContactsFromDb() {
     if (!error && Array.isArray(data)) {
       contactList = data.filter(r => !r.deleted_at).map((r) => ({
         id: r.id, name: r.name, phone: r.phone, fav: !!r.fav,
-        memo: r.memo || "", sort_order: r.sort_order || 0
+        memo: r.memo || "", job_role: r.job_role || "", sort_order: r.sort_order || 0
       }));
       trashedContacts = data.filter(r => r.deleted_at).map((r) => ({
         id: r.id, name: r.name, phone: r.phone, fav: !!r.fav,
-        memo: r.memo || "", sort_order: r.sort_order || 0, deleted_at: r.deleted_at
+        memo: r.memo || "", job_role: r.job_role || "", sort_order: r.sort_order || 0, deleted_at: r.deleted_at
       })).sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
       contactsFromDb = true;
       saveContactsCache();
@@ -1850,6 +1871,10 @@ let dbContactQuery = "";
 let dbWasteQuery = "";
 let dbReportsTrash = false;
 let dbContactsTrash = false;
+const CONTACT_JOBS = ["기사", "미화원", "포크레인", "기동반", "사무실", "기타"];
+function contactJobKey(role) {
+  return ({ "기사": "driver", "미화원": "cleaner", "포크레인": "fork", "기동반": "mobile", "사무실": "office", "기타": "etc" })[role] || "none";
+}
 
 function isDbManagerOpen() {
   const m = $("dbModal");
@@ -2085,7 +2110,7 @@ function renderDbContacts() {
       <table class="db-table" id="dbContactsTable">
         <thead><tr>
           ${showingTrash ? "" : `<th style="width:44px;text-align:center;">★</th><th style="width:44px;">순서</th>`}
-          <th>이름</th><th style="width:150px;">전화번호</th><th>메모</th>${showingTrash ? `<th style="width:130px;">삭제일시</th>` : ""}
+          <th>이름</th>${showingTrash ? "" : `<th style="width:104px;">직무</th>`}<th style="width:150px;">전화번호</th><th>메모</th>${showingTrash ? `<th style="width:130px;">삭제일시</th>` : ""}
           <th style="width:${showingTrash ? "140px" : "60px"};"></th>
         </tr></thead>
         <tbody></tbody>
@@ -2098,6 +2123,12 @@ function renderDbContacts() {
         <td style="text-align:center;"><button type="button" class="db-fav-btn${c.fav ? " fav" : ""}" data-cfav="${escapeHtml(c.id)}" title="즐겨찾기">★</button></td>
         <td class="db-muted" style="text-align:center;">${idx + 1}</td>
         <td><input class="db-input" data-cfield="name" value="${escapeHtml(c.name)}"></td>
+        <td>
+          <select class="db-select job-sel job-${contactJobKey(c.job_role)}" data-cfield="job_role">
+            <option value=""${!c.job_role ? " selected" : ""}>미지정</option>
+            ${CONTACT_JOBS.map((j) => `<option value="${j}"${c.job_role === j ? " selected" : ""}>${j}</option>`).join("")}
+          </select>
+        </td>
         <td><input class="db-input" data-cfield="phone" value="${escapeHtml(c.phone)}" inputmode="tel"></td>
         <td><input class="db-input" data-cfield="memo" value="${escapeHtml(c.memo || "")}" placeholder="메모"></td>
         <td><button type="button" class="db-btn danger" data-cdel="${escapeHtml(c.id)}">삭제</button></td>
@@ -2105,7 +2136,7 @@ function renderDbContacts() {
   } else {
     tbody.innerHTML = list.length ? list.map((c) => `
       <tr data-cid="${escapeHtml(c.id)}">
-        <td>${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.name)}${c.job_role ? ` <span class="contact-job">${escapeHtml(c.job_role)}</span>` : ""}</td>
         <td class="db-muted">${escapeHtml(c.phone)}</td>
         <td>${escapeHtml(c.memo || "")}</td>
         <td class="db-muted">${formatFullDateTime(c.deleted_at)}</td>
@@ -2133,6 +2164,9 @@ function renderDbContacts() {
     const tr = e.target.closest("tr[data-cid]");
     if (!tr || !e.target.dataset.cfield) return;
     updateContactField(tr.dataset.cid, e.target.dataset.cfield, e.target.value);
+    if (e.target.dataset.cfield === "job_role") {
+      e.target.className = "db-select job-sel job-" + contactJobKey(e.target.value);
+    }
   };
   tbody.onclick = (e) => {
     const rBtn = e.target.closest("[data-crestore]");
@@ -2158,7 +2192,7 @@ function applyContactFilter() {
   const q = (dbContactQuery || "").trim().toLowerCase();
   let shown = 0;
   document.querySelectorAll("#dbContactsTable tbody tr[data-cid]").forEach((tr) => {
-    const inputs = tr.querySelectorAll("input");
+    const inputs = tr.querySelectorAll("input, select");
     const hay = (inputs.length ? Array.from(inputs).map((i) => i.value).join(" ") : tr.textContent).toLowerCase();
     const ok = !q || hay.includes(q);
     tr.style.display = ok ? "" : "none";
@@ -2197,7 +2231,7 @@ function updateContactField(id, field, value) {
 
 async function addContactFromDb() {
   const minSort = Math.min(0, ...(contactList || []).map((c) => Number(c.sort_order) || 0));
-  const row = { id: "c_" + Date.now(), name: "새 연락처", phone: "", fav: false, memo: "", sort_order: minSort - 1, updated_at: new Date().toISOString() };
+  const row = { id: "c_" + Date.now(), name: "새 연락처", phone: "", fav: false, memo: "", job_role: "", sort_order: minSort - 1, updated_at: new Date().toISOString() };
   contactList = [row, ...(contactList || [])];
   saveContactsCache();
   renderContactsList($("contactSearch").value);
@@ -2247,8 +2281,8 @@ async function purgeContact(id) {
 
 function exportContactsCsv() {
   const list = (contactList || []).slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
-  const rows = [["순서", "이름", "전화번호", "즐겨찾기", "메모"]];
-  list.forEach((c, idx) => rows.push([idx + 1, c.name, c.phone, c.fav ? "Y" : "", c.memo || ""]));
+  const rows = [["순서", "이름", "직무", "전화번호", "즐겨찾기", "메모"]];
+  list.forEach((c, idx) => rows.push([idx + 1, c.name, c.job_role || "", c.phone, c.fav ? "Y" : "", c.memo || ""]));
   downloadText(`해성_연락처_${dateStamp()}.csv`, toCsv(rows));
   setDbSaveState("CSV 내보내기 완료 ✓");
 }
@@ -2261,6 +2295,7 @@ async function importContactsCsv(file) {
     const head = rows[0].map((h) => h.trim().toLowerCase());
     const findCol = (...names) => head.findIndex((h) => names.includes(h));
     const iName = findCol("이름", "name", "성명");
+    const iJob = findCol("직무", "job_role", "jobrole", "역할");
     const iPhone = findCol("전화번호", "phone", "전화", "연락처");
     const iFav = findCol("즐겨찾기", "fav", "별표", "★");
     const iMemo = findCol("메모", "memo", "비고");
@@ -2285,13 +2320,14 @@ async function importContactsCsv(file) {
         let dirty = false;
         if (name && name !== c.name) { c.name = name; dirty = true; }
         if (phone && phone !== c.phone) { c.phone = phone; dirty = true; }
+        if (iJob >= 0) { const jr = String(row[iJob] || "").trim(); if (jr !== (c.job_role || "")) { c.job_role = jr; dirty = true; } }
         if (iFav >= 0) { const f = parseFav(row[iFav]); if (f !== !!c.fav) { c.fav = f; dirty = true; } }
         if (iMemo >= 0) { const m = (row[iMemo] || "").trim(); if (m !== (c.memo || "")) { c.memo = m; dirty = true; } }
         if (dirty) { c.updated_at = new Date().toISOString(); changed.push(c); updated++; }
       } else {
         if (!name) continue;
         const id = (iId >= 0 && row[iId] && row[iId].trim()) || (digits ? "c_" + digits : "c_" + Date.now() + "_" + r);
-        c = { id, name, phone, fav: iFav >= 0 ? parseFav(row[iFav]) : false, memo: iMemo >= 0 ? (row[iMemo] || "").trim() : "", sort_order: ++maxSort, updated_at: new Date().toISOString() };
+        c = { id, name, phone, fav: iFav >= 0 ? parseFav(row[iFav]) : false, memo: iMemo >= 0 ? (row[iMemo] || "").trim() : "", job_role: iJob >= 0 ? String(row[iJob] || "").trim() : "", sort_order: ++maxSort, updated_at: new Date().toISOString() };
         list.push(c);
         byId.set(c.id, c);
         if (digits) byPhone.set(digits, c);
